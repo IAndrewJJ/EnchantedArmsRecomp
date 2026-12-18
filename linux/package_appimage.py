@@ -16,7 +16,7 @@ SOURCE_FILES = ['CMakeLists.txt', 'enchantedarmsrecomp_manifest.toml', 'generate
     'tools/inspect_disc.py', 'tools/setup_game.py', 'tools/local_paths.py']
 PINNED = {
     'appimagetool-x86_64.AppImage': ('https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage',
-        '95cbe7cce9717fce90c484e34052ee7c7f1d7635b33c12525b4776826a7d29b6'),
+        'e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03'),
     'runtime-x86_64': ('https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64',
         '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46')}
 

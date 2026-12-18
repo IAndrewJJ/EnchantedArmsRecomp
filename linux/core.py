@@ -10,8 +10,9 @@ import sys
 import time
 import uuid
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 NATIVE = '0.3.6'
+WINDOW_SIZES = {1280:720, 1920:1080, 2560:1440, 3440:1440, 3840:2160}
 DEFAULTS = dict(Iso='', BuildLocation='', SaveLocation='', Scale=2, Upscaler='bilinear',
     PostAA='none', Anisotropy=5, TextureDetail=0, Sharpness=80, FrameLimit=30,
     Fullscreen=True, Width=1920, Height=1080, KeepAspect=True, Dither=False,
@@ -48,7 +49,7 @@ def normalize(raw):
     settings = dict(DEFAULTS)
     settings.update({k: v for k, v in raw.items() if k in DEFAULTS})
     for name, choices in [('Scale', (1,2,3,4)), ('FrameLimit', (30,60)),
-        ('Width', (1280,1920,2560,3840)), ('Anisotropy', (-1,0,1,2,3,4,5)),
+        ('Width', WINDOW_SIZES), ('Anisotropy', (-1,0,1,2,3,4,5)),
         ('TextureDetail', (0,1,2)), ('Upscaler', ('bilinear','fsr','cas')),
         ('PostAA', ('none','fxaa','fxaa_extreme','ssaa'))]:
         if settings[name] not in choices or (type(DEFAULTS[name]) is int and type(settings[name]) is not int):
@@ -69,7 +70,7 @@ def normalize(raw):
     settings['Keys'] = [str(k) for k in keys] if isinstance(keys, list) and len(keys) == 24 else list(DEFAULT_KEYS)
     pads = raw.get('PadButtons', list(range(14)))
     settings['PadButtons'] = pads if isinstance(pads, list) and all(type(p) is int for p in pads) and sorted(pads) == list(range(14)) else list(range(14))
-    settings['Height'] = dict(zip((1280,1920,2560,3840), (720,1080,1440,2160)))[settings['Width']]
+    settings['Height'] = WINDOW_SIZES[settings['Width']]
     if settings['PostAA'] == 'ssaa':
         settings['Scale'] = max(settings['Scale'], min(4, settings['Width'] // 1280 + 1))
     return settings
@@ -261,11 +262,48 @@ def ready(settings):
     except (OSError, ValueError, KeyError):
         return False
 
+def host_environment():
+    # PyInstaller redirects library lookup for Qt. Restore the user's search
+    # path in children without changing the running launcher (issue #1).
+    env = os.environ.copy()
+    if getattr(sys, 'frozen', False):
+        original = env.pop('LD_LIBRARY_PATH_ORIG', None)
+        if original:
+            env['LD_LIBRARY_PATH'] = original
+        else:
+            env.pop('LD_LIBRARY_PATH', None)
+    return env
+
+def prepend_libraries(env, *directories):
+    paths = [str(path) for path in directories]
+    if env.get('LD_LIBRARY_PATH'):
+        paths.append(env['LD_LIBRARY_PATH'])
+    env['LD_LIBRARY_PATH'] = os.pathsep.join(paths)
+
+def game_environment(settings):
+    env = host_environment()
+    binary = native_path(settings)
+    prepend_libraries(env, binary.parent)
+    # Ubuntu 22.04 may lack GLIBCXX_3.4.32. Only in that case load the
+    # bundled C++ runtime alone. Never expose the compiler's LLVM/X11 stack
+    # to Mesa, or shadow a newer libstdc++ required by the GPU driver.
+    fallback = build_root(settings) / '.local/linux-tools/lib/libstdc++.so.6'
+    loader = Path('/lib64/ld-linux-x86-64.so.2')
+    if loader.is_file() and fallback.is_file():
+        probe = subprocess.run([str(loader), '--list', str(binary)], env=dict(env, LC_ALL='C'),
+                               capture_output=True, timeout=10)
+        if probe.returncode and (b'GLIBCXX_' in probe.stderr or b'CXXABI_' in probe.stderr):
+            # LD_PRELOAD splits paths on spaces. Use a path relative to the
+            # game's working directory, including for installs with spaces.
+            library = os.path.relpath(fallback, binary.parent)
+            env['LD_PRELOAD'] = ':'.join(filter(None, [library, env.get('LD_PRELOAD')]))
+    return env
+
 def tool_environment(root):
     tools = Path(root) / '.local/linux-tools'
-    environment = dict(os.environ)
+    environment = host_environment()
     environment['PATH'] = str(tools / 'bin') + os.pathsep + environment.get('PATH', '')
-    environment['LD_LIBRARY_PATH'] = ':'.join([str(tools / 'lib'), str(tools / 'sdk/lib'), environment.get('LD_LIBRARY_PATH','')])
+    prepend_libraries(environment, tools / 'lib', tools / 'sdk/lib')
     environment['CC'] = str(tools / 'bin/clang')
     environment['CXX'] = str(tools / 'bin/ea-clang++')
     return tools, environment
@@ -305,7 +343,7 @@ def launch_game(settings):
     root = build_root(settings)
     log = root / '.local/runtime' / time.strftime('boot-%Y%m%dT%H%M%SZ.log', time.gmtime())
     log.parent.mkdir(parents=True, exist_ok=True)
-    tools, environment = tool_environment(root)
+    environment = game_environment(settings)
     return subprocess.Popen([str(native_path(settings)), *game_arguments(settings, log)],
         cwd=native_path(settings).parent, env=environment, start_new_session=True)
 
@@ -400,7 +438,7 @@ def desktop_shortcut(settings):
         raise ValueError('Open the AppImage to create its desktop shortcut.')
     desktop = Path.home() / 'Desktop'
     if shutil.which('xdg-user-dir'):
-        selected = subprocess.check_output(['xdg-user-dir','DESKTOP'], text=True).strip()
+        selected = subprocess.check_output(['xdg-user-dir','DESKTOP'], text=True, env=host_environment()).strip()
         if selected:
             desktop = Path(selected)
     desktop.mkdir(parents=True, exist_ok=True)

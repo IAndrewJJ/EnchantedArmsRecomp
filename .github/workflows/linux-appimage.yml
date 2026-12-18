@@ -71,12 +71,12 @@ jobs:
       - name: Build AppImage
         run: |
           python3 linux/package_appimage.py --tools "$RUNNER_TEMP/linux-tools/tools" \
-            --work "$RUNNER_TEMP/appimage-build" --output dist/EnchantedArmsPC-linux-0.1.0-x86_64.AppImage
+            --work "$RUNNER_TEMP/appimage-build" --output dist/EnchantedArmsPC-linux-0.1.1-x86_64.AppImage
       - name: Test actual AppImage without FUSE or game data
         run: |
           mkdir -p "$RUNNER_TEMP/appimage-test"
           cd "$RUNNER_TEMP/appimage-test"
-          "$GITHUB_WORKSPACE/dist/EnchantedArmsPC-linux-0.1.0-x86_64.AppImage" --appimage-extract > /dev/null
+          "$GITHUB_WORKSPACE/dist/EnchantedArmsPC-linux-0.1.1-x86_64.AppImage" --appimage-extract > /dev/null
           ./squashfs-root/AppRun --smoke-test --preview "$RUNNER_TEMP/launcher-appimage.png"
           xvfb-run -a env QT_QPA_PLATFORM=xcb ./squashfs-root/AppRun --smoke-test --preview "$RUNNER_TEMP/launcher-x11.png"
           mv ./squashfs-root/usr/bin/EnchantedArmsLauncher/_internal/tools "$RUNNER_TEMP/portable tools"
@@ -86,7 +86,7 @@ jobs:
         with:
           name: EnchantedArmsPC-Linux-AppImage-preview
           path: |
-            dist/EnchantedArmsPC-linux-0.1.0-x86_64.AppImage
+            dist/EnchantedArmsPC-linux-0.1.1-x86_64.AppImage
             dist/SHA256SUMS.txt
             dist/linux-package-report.json
             dist/launcher-*.png

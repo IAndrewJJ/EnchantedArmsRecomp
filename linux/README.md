@@ -5,7 +5,7 @@ own supported USA/Europe Xbox 360 ISO. Wine and Proton are not used.
 
 ## Play
 
-1. Download **EnchantedArmsPC-linux-0.1.0-x86_64.AppImage** from the Linux preview release.
+1. Download **EnchantedArmsPC-linux-0.1.1-x86_64.AppImage** from the Linux preview release.
 2. In your file manager's properties, allow the AppImage to run as a program, then open it.
 3. Open **Settings → Game**, choose your ISO and build folder, then **Build game**.
 4. Choose your graphics settings and press **Play Enchanted Arms**.
@@ -22,6 +22,11 @@ ARM Linux is not included in this preview.
 
 If your distribution cannot mount AppImages through FUSE, run the AppImage with
 `--appimage-extract-and-run`, or use `--appimage-extract` and open `squashfs-root/AppRun`.
+
+Players upgrading from 0.1.0 can open the new AppImage and press Play with their
+existing build. The launcher now leaves Vulkan driver selection to the system.
+The 3440 × 1440 window option keeps the original 16:9 image centered by default.
+Disabling aspect preservation stretches the image without widening the camera.
 
 ## Your folders
 

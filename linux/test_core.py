@@ -31,6 +31,45 @@ class LinuxTests(unittest.TestCase):
                 self.assertNotIn('AllowTearing', selected)
                 self.assertFalse(any('d3d12' in arg for arg in args))
 
+    def test_frozen_game_uses_host_driver_libraries(self):
+        for original in (None, '', '/steam/lib:/host'):
+            env = {'LD_LIBRARY_PATH':'/launcher/_internal', 'VK_DRIVER_FILES':'driver.json'}
+            if original is not None:
+                env['LD_LIBRARY_PATH_ORIG'] = original
+            with patch.dict(os.environ, env, clear=True), patch.object(sys, 'frozen', True, create=True), \
+                 patch.object(core, 'ready', return_value=True), patch.object(core, 'prepare_saves'), \
+                 patch.object(core.subprocess, 'Popen') as start:
+                core.launch_game(self.settings)
+                child = start.call_args.kwargs['env']
+                expected = str(core.native_path(self.settings).parent)
+                if original:
+                    expected += os.pathsep + original
+                self.assertEqual(child['LD_LIBRARY_PATH'], expected)
+                self.assertEqual(child['VK_DRIVER_FILES'], 'driver.json')
+                self.assertNotIn('LD_LIBRARY_PATH_ORIG', child)
+                tools, build = core.tool_environment(self.root)
+                self.assertIn(str(tools/'lib'), build['LD_LIBRARY_PATH'])
+                self.assertNotIn('_internal', build['LD_LIBRARY_PATH'])
+                self.assertEqual(dict(os.environ), env)
+
+    def test_older_host_uses_only_cpp_fallback(self):
+        with patch.dict(os.environ, {'LD_PRELOAD':'overlay.so'}, clear=True), \
+             patch.object(Path, 'is_file', return_value=True), patch.object(core.subprocess, 'run') as probe:
+            probe.return_value.returncode = 1
+            probe.return_value.stderr = b'GLIBCXX_3.4.32 not found'
+            child = core.game_environment(self.settings)
+            self.assertEqual(Path(core.native_path(self.settings).parent,
+                child['LD_PRELOAD'].split(':')[0]).resolve(), self.root/'.local/linux-tools/lib/libstdc++.so.6')
+            self.assertTrue(child['LD_PRELOAD'].endswith(':overlay.so'))
+            self.assertNotIn('linux-tools', child['LD_LIBRARY_PATH'])
+            probe.return_value.returncode = 0
+            self.assertEqual(core.game_environment(self.settings)['LD_PRELOAD'], 'overlay.so')
+
+    def test_ultrawide_output(self):
+        args = core.game_arguments(dict(self.settings, Width=3440), self.root/'boot.log')
+        for arg in ('--window_width=3440', '--window_height=1440', '--present_letterbox'):
+            self.assertIn(arg, args)
+
     def test_graphics_arguments_and_supersampling(self):
         selected = core.normalize(dict(self.settings, Upscaler='fsr', Sharpness=80,
             TextureDetail=2, PostAA='ssaa', Width=2560, Scale=1))

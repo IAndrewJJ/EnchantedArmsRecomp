@@ -112,7 +112,7 @@ def main(tools, work, output):
     subprocess.run([str(work/'squashfs-root/AppRun'), '--runtime-file', str(runtime),
         '--comp', 'zstd', str(appdir), str(output)], env=environment, check=True)
     (output.parent/'SHA256SUMS.txt').write_text(sha(output)+'  '+output.name+'\n')
-    (output.parent/'linux-package-report.json').write_text(json.dumps({'version':'0.1.0',
+    (output.parent/'linux-package-report.json').write_text(json.dumps({'version':'0.1.1',
         'sha256':sha(output), 'bytes':output.stat().st_size, 'source_files':len(ledger),
         'game_data_included':False, 'native_gameplay_tested':False}, indent=2)+'\n')
     print('AppImage built: ' + str(output))

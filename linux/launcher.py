@@ -107,7 +107,7 @@ def gui(arguments):
             self.check(graphics, "Keep the game's native antialiasing", 'NativeMsaa')
             screen = self.page('Display')
             self.choice(screen, 'Display mode', 'Fullscreen', [('Windowed',False), ('Borderless fullscreen',True)])
-            self.choice(screen, 'Window size', 'Width', [('1280 × 720',1280), ('1920 × 1080',1920), ('2560 × 1440',2560), ('3840 × 2160',3840)])
+            self.choice(screen, 'Window size', 'Width', [(f'{w} × {h}', w) for w,h in core.WINDOW_SIZES.items()])
             self.choice(screen, 'Frame rate', 'FrameLimit', [('30 FPS',30), ('60 FPS',60)])
             self.check(screen, 'Preserve aspect ratio', 'KeepAspect')
             self.check(screen, 'Reduce gradient banding', 'Dither')

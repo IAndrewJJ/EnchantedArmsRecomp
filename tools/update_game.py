@@ -128,6 +128,20 @@ def update_lock(root):
         yield
 
 
+def transaction_path(root, pointer):
+    # Store future pointers relative to updates. Old launchers wrote an
+    # absolute path. Only reuse a staged directory inside this installation.
+    raw = Path(json.loads(pointer.read_text())['transaction'])
+    if (raw.name != 'transaction.json' or not raw.parent.name.startswith('staged-')
+            or (not raw.is_absolute() and len(raw.parts) != 2)):
+        raise ValueError("Invalid update transaction path")
+    updates = filesystem_path(root) / '.local/updates'
+    record = updates / raw.parent.name / raw.name
+    if not record.resolve().is_relative_to(updates.resolve()):
+        raise ValueError("Rollback must use a local update transaction")
+    return record
+
+
 def rollback(root, record):
     root,record=filesystem_path(root),filesystem_path(record)
     if not record.resolve().is_relative_to((root/'.local/updates').resolve()):
@@ -153,7 +167,7 @@ def rollback(root, record):
     journal['state'] = 'rolled-back'
     atomic_bytes(record, json.dumps(journal, indent=2).encode())
     latest = root/'.local/updates/latest.json'
-    if latest.exists() and Path(json.loads(latest.read_text())['transaction']).resolve() == record.resolve():
+    if latest.exists() and transaction_path(root, latest).resolve() == record.resolve():
         previous = journal.get('previous')
         if previous:
             atomic_bytes(latest, json.dumps(previous).encode())
@@ -193,7 +207,8 @@ def install(root, directory, failure_after=None):
         journal = {'state': 'applying', 'version': marker['version'], 'originals': originals, 'previous': previous}
         atomic_bytes(record, json.dumps(journal, indent=2).encode())
         recovery=root/'.local/updates/recovery.json'
-        atomic_bytes(recovery,json.dumps({'transaction':str(record)}).encode())
+        pointer = json.dumps({'transaction': record.parent.name + '/transaction.json'}).encode()
+        atomic_bytes(recovery, pointer)
         try:
             for number, name in enumerate(names):
                 if failure_after is not None and number == failure_after:
@@ -201,7 +216,7 @@ def install(root, directory, failure_after=None):
                 atomic_bytes(safe_target(root, name), source.read(PREFIX+name))
             journal['state'] = 'installed'
             atomic_bytes(record, json.dumps(journal, indent=2).encode())
-            atomic_bytes(root/'.local/updates/latest.json', json.dumps({'transaction': str(record)}).encode())
+            atomic_bytes(root/'.local/updates/latest.json', pointer)
             recovery.unlink()
         except Exception:
             rollback(root, record)
@@ -254,7 +269,7 @@ def main():
                 else:
                     recovery=root/'.local/updates/recovery.json'
                     pointer=recovery if recovery.exists() else root/'.local/updates/latest.json'
-                    record = Path(json.loads(pointer.read_text())['transaction'])
+                    record = transaction_path(root, pointer)
                     rollback(root, record)
                     recovery.unlink(missing_ok=True)
                     result = {'rolled_back': True}

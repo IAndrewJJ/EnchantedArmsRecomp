@@ -15,6 +15,47 @@ namespace EnchantedArmsPC
                 return Path.Combine(Program.Local, "installed-location.json");
             }
         }
+        // Migrate legacy absolute paths only when they belonged to this
+        // portable installation. Never search other drives or guess a save path.
+        internal static string Relocate(string path, string oldRoot, string root)
+        {
+            if (String.IsNullOrWhiteSpace(path) || String.IsNullOrWhiteSpace(oldRoot) ||
+                !Path.IsPathRooted(path) || !Path.IsPathRooted(oldRoot))
+                return path;
+            string old = Path.GetFullPath(oldRoot).TrimEnd('\\', '/');
+            string full = Path.GetFullPath(path);
+            if (old.Length <= 2 || !Uninstall.IsInside(full, old))
+                return path;
+            string moved = Path.Combine(root, full.Substring(old.Length + 1));
+            return File.Exists(moved) ? moved : path;
+        }
+        internal static void RestorePortablePaths(Preferences preferences, string root)
+        {
+            try
+            {
+                string cache = Path.Combine(root, ".local", "build", "RelWithDebInfo-spatial",
+                                            "CMakeCache.txt");
+                if (!File.Exists(cache))
+                    return;
+                const string prefix = "CMAKE_HOME_DIRECTORY:INTERNAL=";
+                foreach (string line in File.ReadAllLines(cache))
+                {
+                    if (!line.StartsWith(prefix, StringComparison.Ordinal))
+                        continue;
+                    string old = line.Substring(prefix.Length);
+                    if (Same(old, root) || (!String.IsNullOrWhiteSpace(preferences.BuildLocation) &&
+                                            !Same(preferences.BuildLocation, old)))
+                        return;
+                    preferences.BuildLocation = "";
+                    preferences.Iso = Relocate(preferences.Iso, old, root);
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                Program.Diagnostic("Could not check portable ISO location: " + error.Message);
+            }
+        }
         internal static string Selected(Preferences preferences)
         {
             return String.IsNullOrWhiteSpace(preferences.BuildLocation)

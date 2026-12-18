@@ -1,5 +1,12 @@
 # Known issues
 
+## Gameplay reports under investigation
+
+- [South Hall combat stall (#2)](https://github.com/IAndrewJJ/EnchantedArmsRecomp/issues/2). The first hit of **Blow** can leave animations running without advancing the turn. On Windows 0.5.9, press **Shift+F6** once while stalled. At 60 FPS this temporarily switches to 30 FPS. At either rate it requests a battle timing record. Note whether the turn resumes and whether Y fast-forward changes anything. Press Shift+F6 again to return to 60 FPS if that was your selected rate.
+- [Londinus Plains ladder crash (#4)](https://github.com/IAndrewJJ/EnchantedArmsRecomp/issues/4). The game can close on the climb from the military base toward Forest South. The Windows build now registers seven missing callbacks. Their connection to this scene is unconfirmed. If it still closes, record the exit code and last EA map request or fatal error in the newest .local/runtime/boot log. For a Windows crash event, run the PowerShell script scripts/collect-crash.ps1 within two hours and check .local/logs for the report.
+
+Please review excerpts for personal information before sharing them. No files are uploaded automatically. Neither gameplay report has a verified fix yet.
+
 ## EA-001 — Invisible NPC models in the opening cafeteria
 
 Status: first reported October 21, 2026; reproduced in a new playthrough on October 22. Investigating; no fix or workaround confirmed.

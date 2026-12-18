@@ -10,6 +10,8 @@
 #include <cmath>
 
 #include "frame_step.h"
+#include "guest_memory.h"
+#include "opening_battle.h"
 #include "generated/default/enchantedarmsrecomp_init.h"
 
 REXCVAR_DECLARE(int32_t, ea_fps_limit);
@@ -23,6 +25,8 @@ REXCVAR_DEFINE_BOOL(ea_trace_timing, false, "Enchanted Arms",
 
 namespace {
 std::atomic<double> frame_step{0.0};
+std::atomic<bool> requested_original{false};
+std::atomic<bool> snapshot_requested{false};
 thread_local unsigned step_depth = 0;
 thread_local unsigned script_depth = 0;
 
@@ -67,15 +71,29 @@ void TraceStep(Boundary boundary, double original, double applied, uint32_t call
 }  // namespace
 
 namespace ea {
-void AdvanceEngineFrameStep() {
+void ToggleOriginalTiming() {
+  const int selected = REXCVAR_GET(ea_fps_limit);
+  const bool original = selected == 60 && !requested_original.load();
+  requested_original.store(original);
+  snapshot_requested.store(true);
+  REXLOG_INFO("EA timing check: selected={}, requested={}", selected, SessionLimit(selected, original));
+  rex::FlushLogging();
+}
+
+int BeginEngineFrame() {
+  return SessionLimit(REXCVAR_GET(ea_fps_limit), requested_original.load());
+}
+
+void AdvanceEngineFrameStep(int limit) {
   using Clock = std::chrono::steady_clock;
   static thread_local Clock::time_point previous;
   const auto now = Clock::now();
-  const double elapsed =
-      previous == Clock::time_point{} ? 0.0 : std::chrono::duration<double>(now - previous).count();
+  static thread_local int last_limit = 0;
+  const bool reset = previous == Clock::time_point{} || last_limit != limit;
+  const double elapsed = reset ? 0.0 : std::chrono::duration<double>(now - previous).count();
   previous = now;
-  frame_step.store(FrameStepClock{}.Advance(elapsed, REXCVAR_GET(ea_fps_limit)),
-                   std::memory_order_relaxed);
+  last_limit = limit;
+  frame_step.store(FrameStepClock{}.Advance(elapsed, limit), std::memory_order_relaxed);
 }
 }  // namespace ea
 
@@ -129,6 +147,18 @@ REX_HOOK_RAW(sub_82185E08) {
   if (scope.outer()) ea::RefreshCheats();
   const double input = ctx.f1.f64;
   CorrectFloatArgument(ctx.f1.f64, scope.outer());
+  // Read only on the battle thread, at the same dispatch boundary as the
+  // original state load. No game addresses or save data go into the log.
+  if (snapshot_requested.exchange(false)) {
+    ea::GuestMemory memory(rex::system::kernel_state()->memory());
+    uint32_t scene, state, paused;
+    if (ea::opening_battle::Field(memory, ctx.r3.u32, 0x14E80, scene) &&
+        ea::opening_battle::Field(memory, scene, 4, state) &&
+        ea::opening_battle::Field(memory, scene, 8, paused)) {
+      REXLOG_INFO("EA battle timing: state={}, paused={}, step={}", state, paused, ctx.f1.f64);
+      rex::FlushLogging();
+    }
+  }
   TraceStep(Boundary::World, input, ctx.f1.f64, ctx.lr);
   __imp__sub_82185E08(ctx, base);
 }

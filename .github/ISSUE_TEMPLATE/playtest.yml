@@ -11,17 +11,17 @@ body:
   - type: input
     id: hardware
     attributes:
-      label: Windows version, CPU, GPU and driver
+      label: Windows version or Linux distribution, CPU, GPU and driver
     validations:
       required: true
   - type: input
     id: settings
     attributes:
-      label: Preview version, visual preset, window size, input device
+      label: Launcher version, 30 or 60 FPS, graphics settings, cheats and input device
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Optional screenshot or relevant log excerpt
-      description: F8 captures are in .local/runtime/captures; game logs are in .local/runtime. Review excerpts for personal paths. Do not upload game files, saves, full caches or memory dumps.
+      description: For a crash, include the exit code and last error from the newest .local/runtime/boot log. For a battle stall on Windows 0.5.9 or newer, press Shift+F6 and include the latest EA battle, EA timing and EA attack lines. Remove personal paths. Do not upload game files, saves, caches or memory dumps.

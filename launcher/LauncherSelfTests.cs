@@ -63,6 +63,8 @@ namespace EnchantedArmsPC
                 var selected = new Preferences { FrameLimit = limit, TextureDetail = 1 };
                 if (Program.NativeUpdateRequired(Program.CurrentNativeDirectory) ||
                     !Program.NativeUpdateRequired(
+                        Path.Combine(Program.Root, "bin", "graphics-0.3.7")) ||
+                    !Program.NativeUpdateRequired(
                         Path.Combine(Program.Root, "bin", "graphics-0.3.6")) ||
                     !Program.NativeUpdateRequired(
                         Path.Combine(Program.Root, "bin", "graphics-0.3.5")) ||
@@ -163,11 +165,11 @@ namespace EnchantedArmsPC
                 if (Program.Json.Serialize(controls) != Program.Json.Serialize(dialog.Settings))
                     return 27;
             }
-            foreach (int width in new[] { 1280, 1920, 2560, 3840 })
+            foreach (var size in Preferences.WindowSizes)
             {
-                var supersampling = new Preferences { Width = width, PostAA = "ssaa" };
+                var supersampling = new Preferences { Width = size.Width, PostAA = "ssaa" };
                 var arguments = supersampling.RendererArguments();
-                if (supersampling.Scale * 1280 <= width ||
+                if (supersampling.Scale * 1280 <= size.Width ||
                     !arguments.Contains("--swap_post_effect=fxaa"))
                     return 28;
             }
@@ -199,6 +201,16 @@ namespace EnchantedArmsPC
                     if (Program.Json.Serialize(selected) != Program.Json.Serialize(dialog.Settings))
                         return 18;
                 }
+            }
+            using (var wide = new SettingsWindow(
+                       new Preferences { Width = 3440, Fullscreen = false }, false, false,
+                       SettingsPage.Display))
+            {
+                wide.ReadValues();
+                var args = wide.Settings.RendererArguments();
+                if (!args.Contains("--window_width=3440") || !args.Contains("--window_height=1440") ||
+                    !args.Contains("--present_letterbox") || !args.Contains("--no-fullscreen"))
+                    return 71;
             }
             // Legacy V-Sync Off settings must not re-enable host tearing. Both
             // supported frame rates retain their independent guest timing flags.

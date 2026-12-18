@@ -13,13 +13,13 @@ REXCVAR_DEFINE_INT32(ea_fps_limit, 0, "Enchanted Arms",
 // Revision-specific D3D swap boundary, identified by its VdSwap call at 822A9860.
 // Retain the entire original swap routine and its result/register writes.
 REX_HOOK_RAW(sub_822A9680) {
-  const int limit = REXCVAR_GET(ea_fps_limit);
+  const int limit = ea::BeginEngineFrame();
   if (limit > 0) {
     static thread_local ea::FramePacer pacer;
     pacer.Wait(limit);
   }
   __imp__sub_822A9680(ctx, base);
-  ea::AdvanceEngineFrameStep();
+  ea::AdvanceEngineFrameStep(limit);
   ea::RecordGameFrame();
 
   struct Metrics {
@@ -30,6 +30,11 @@ REX_HOOK_RAW(sub_822A9680) {
     uint32_t frames = 0;
   };
   static thread_local Metrics metrics;
+  static thread_local int measured_limit = 0;
+  if (limit != measured_limit) {
+    metrics = Metrics{};
+    measured_limit = limit;
+  }
   ++metrics.frames;
   const auto now = ea::FramePacer::Clock::now();
   if (metrics.have_last) metrics.intervals.Add(std::chrono::duration<double, std::milli>(now - metrics.last).count());

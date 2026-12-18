@@ -1,5 +1,7 @@
 #pragma once
 
 namespace ea {
-void AdvanceEngineFrameStep();
+void ToggleOriginalTiming();
+int BeginEngineFrame();
+void AdvanceEngineFrameStep(int limit);
 }

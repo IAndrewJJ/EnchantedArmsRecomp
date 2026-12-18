@@ -4,12 +4,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path $PSScriptRoot -Parent
-$executables = @(
-    (Join-Path $projectDirectory 'bin/enchantedarmsrecomp.exe'),
-    (Join-Path $projectDirectory 'bin/graphics-0.2.0/enchantedarmsrecomp.exe'),
-    (Join-Path $projectDirectory 'bin/graphics-0.3.0/enchantedarmsrecomp.exe'),
-    (Join-Path $projectDirectory 'bin/graphics-0.3.1/enchantedarmsrecomp.exe')
-)
+$bin = Join-Path $projectDirectory 'bin'
+$executables = @(Join-Path $bin 'enchantedarmsrecomp.exe')
+$executables += @(Get-ChildItem -LiteralPath $bin -Directory | Where-Object {
+    $_.Name -match '^graphics-\d+\.\d+\.\d+$' -and
+    -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+} | ForEach-Object { Join-Path $_.FullName 'enchantedarmsrecomp.exe' })
 $symbolizer = Join-Path $projectDirectory '.local/toolchain/llvm-20.1.8/bin/llvm-symbolizer.exe'
 $event = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000; StartTime=$Since} -ErrorAction SilentlyContinue |
     Where-Object {
@@ -29,10 +29,10 @@ $eventStamp = [Convert]::ToUInt32($fields['AppTimeStamp'], 16)
 $sameBuild = $buildStamp -eq $eventStamp
 $report = [ordered]@{
     event_time_utc = $event.TimeCreated.ToUniversalTime().ToString('o')
-    executable = $executable
+    executable = $executable.Substring($projectDirectory.Length + 1)
     executable_sha256 = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
     exception_code = '0x' + $fields['ExceptionCode']
-    fault_module = $fields['ModuleName']
+    fault_module = [IO.Path]::GetFileName($fields['ModuleName'])
     fault_offset = '0x' + $fields['FaultingOffset']
     event_build_stamp = $fields['AppTimeStamp']
     current_build_stamp = $buildStamp.ToString('x8')
@@ -43,7 +43,10 @@ $report = [ordered]@{
 if (-not $sameBuild) {
     $report.note = 'The executable has changed since this crash; address symbolization was skipped.'
 } elseif ($fields['ModulePath'] -ieq $executable -and (Test-Path -LiteralPath $symbolizer)) {
-    $report.symbolization = @(& $symbolizer "--obj=$executable" --relative-address --inlines --verbose $report.fault_offset)
+    $symbols = @(& $symbolizer "--obj=$executable" --relative-address --inlines $report.fault_offset)
+    $report.symbolization = @($symbols | ForEach-Object {
+        if ($_ -match '[/\\]') { ($_ -split '[/\\]')[-1] } else { $_ }
+    })
     if ($LASTEXITCODE -ne 0) { throw 'LLVM symbolization failed.' }
 } else {
     $report.note = 'The fault is outside this executable, or the local symbolizer is unavailable.'

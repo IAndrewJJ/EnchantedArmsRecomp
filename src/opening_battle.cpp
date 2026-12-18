@@ -20,6 +20,11 @@ REX_HOOK_RAW(sub_82199188) {
       ea::opening_battle::Prepare(memory, ctx.r5.u32, ctx.r6.u32, ctx.r7.s32 == 1);
   // Bounded context records let a failed campaign retest identify a mismatched
   // encounter/party layout without requiring the player to enable diagnostics.
+  static thread_local unsigned attack_count = 0;
+  const unsigned sequence = ctx.r7.s32 != 1 && attack_count < 48 ? ++attack_count : 0;
+  if (sequence) {
+    REXLOG_INFO("EA attack begin: sequence={}, caller={:08X}", sequence, ctx.lr);
+  }
   if (ctx.r7.s32 != 1) {
     uint32_t config, encounter, system;
     if (memory.Read32(ea::opening_battle::kSideConfiguration, config) &&
@@ -51,6 +56,10 @@ REX_HOOK_RAW(sub_82199188) {
   }
   const auto cheat = ea::PrepareCheatAttack(ctx.r5.u32, ctx.r6.u32, ctx.r7.s32 == 1);
   __imp__sub_82199188(ctx, base);
+  if (sequence) {
+    REXLOG_INFO("EA attack resolved: sequence={}", sequence);
+    rex::FlushLogging();
+  }
   ea::FinishCheatAttack(cheat);
   if (protection && ea::opening_battle::Finish(memory, *protection)) {
     static std::atomic<uint32_t> logged{0};

@@ -49,6 +49,23 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse((self.root/'SHA256SUMS.json').exists())
         self.assertFalse((self.root/'.local/updates/latest.json').exists())
         with self.assertRaisesRegex(ValueError,'already'):update.rollback(self.root,Path(result['transaction']))
+    def test_moved_update_can_rollback_and_legacy_paths_stay_local(self):
+        result = update.install(self.root, self.stage)
+        pointer = self.root/'.local/updates/latest.json'
+        self.assertFalse(Path(json.loads(pointer.read_text())['transaction']).is_absolute())
+        moved = self.root/'relocated'
+        moved.mkdir()
+        (self.root/'.local').rename(moved/'.local')
+        pointer = moved/'.local/updates/latest.json'
+        for saved in (pointer.read_text(), json.dumps({'transaction':result['transaction']})):
+            pointer.write_text(saved)
+            self.assertEqual(update.transaction_path(moved, pointer).resolve(),
+                             filesystem_path(moved/'.local/updates/staged-test/transaction.json').resolve())
+        (self.root/'README.md').rename(moved/'README.md')
+        update.rollback(moved, update.transaction_path(moved, pointer))
+        self.assertEqual((moved/'README.md').read_bytes(), b'old readme')
+        self.assertFalse(pointer.exists())
+
     def test_interrupted_install_restores_originals(self):
         with self.assertRaises(OSError):update.install(self.root,self.stage,failure_after=2)
         self.assertEqual((self.root/'README.md').read_bytes(),b'old readme');self.assertFalse((self.root/'release.json').exists());self.protected()

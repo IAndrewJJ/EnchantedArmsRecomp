@@ -24,3 +24,20 @@
 # First-scene method wrapper: resolves a relative argument then dispatches slot 0x48.
 # Six original instructions; reached after the corrected scene dispatcher.
 0x8232E5A8 = { size = 24, name = "sub_8232E5A8" }
+
+# Indirect callbacks constructed with lis/addi in the supported executable.
+# The registration addresses below materialize pointers, not direct calls.
+# 0x82274078: descriptor callback stored alongside 0x82274040.
+0x82274020 = { size = 28, name = "sub_82274020" }
+# 0x822FCEC8: thread entry trampoline, branches to 0x8235CB10.
+0x822FCD38 = { size = 4, name = "sub_822FCD38" }
+# 0x823488DC and 0x82348A50: Delay and PeakFilterEffect size callbacks.
+# The final two-instruction failure paths are already separate functions.
+0x82347CA8 = { size = 36, name = "sub_82347CA8" }
+0x8234ABF8 = { size = 32, name = "sub_8234ABF8" }
+# 0x823B7188: final callback in the table initialized at 0x823B7168.
+0x823B7150 = { size = 24, name = "sub_823B7150" }
+# 0x82451DD4: first callback in the descriptor passed to 0x824619E0.
+0x8244EF60 = { size = 8, name = "sub_8244EF60" }
+# 0x824A4EAC: comparator passed to the sorting routine at 0x826110C8.
+0x8248E420 = { size = 48, name = "sub_8248E420" }

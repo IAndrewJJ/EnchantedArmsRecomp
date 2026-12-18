@@ -1,4 +1,6 @@
-# Playtesting preview 0.5.1
+# Playtesting preview 0.5.9
+
+Please prioritize the [South Hall and Londinus Plains reports](KNOWN_ISSUES.md).
 
 Confirmed by the first tester: New Game, opening movies, rendered battle, character control, normal audio, the transition into exploration, character models, Y menus, save creation and save loading. The latest report covers about three hours of steady upscaled 60 FPS gameplay with few dips on first use of abilities/effects and no visual issues reported in that span. A full campaign playthrough is still needed; this does not establish a fix for the original missing-NPC reports.
 

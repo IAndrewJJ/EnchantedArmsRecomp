@@ -13,6 +13,11 @@ namespace EnchantedArmsPC
         public string SaveLocation = "";
         public int Scale = 1;
         public int Anisotropy = -1;
+        internal static readonly System.Drawing.Size[] WindowSizes = {
+            new System.Drawing.Size(1280, 720), new System.Drawing.Size(1920, 1080),
+            new System.Drawing.Size(2560, 1440), new System.Drawing.Size(3440, 1440),
+            new System.Drawing.Size(3840, 2160)
+        };
         public int Width = 1920;
         public int Height = 1080;
         public int Jobs = 2;
@@ -45,12 +50,11 @@ namespace EnchantedArmsPC
                 Upscaler = "bilinear";
             if (!new[] { "none", "fxaa", "fxaa_extreme", "ssaa" }.Contains(PostAA))
                 PostAA = "none";
-            int[] widths = { 1280, 1920, 2560, 3840 };
-            int index = Array.IndexOf(widths, Width);
+            int index = Array.FindIndex(WindowSizes, size => size.Width == Width);
             if (index < 0)
                 index = 1;
-            Width = widths[index];
-            Height = new[] { 720, 1080, 1440, 2160 }[index];
+            Width = WindowSizes[index].Width;
+            Height = WindowSizes[index].Height;
             if (PostAA == "ssaa")
                 Scale = Math.Max(Scale, Math.Min(4, Width / 1280 + 1));
             if (Iso == null)

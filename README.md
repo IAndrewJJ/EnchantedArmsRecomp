@@ -8,9 +8,9 @@
 
 A fan-made PC version of the Xbox 360 RPG, built from your own copy of the game.
 
-**[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.5.8)**
+**[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.5.9)**
 
-**[Download for Linux — AppImage preview](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/linux-v0.1.0/EnchantedArmsPC-linux-0.1.0-x86_64.AppImage)** · [Linux release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/linux-v0.1.0)
+**[Download for Linux — AppImage preview](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/linux-v0.1.1/EnchantedArmsPC-linux-0.1.1-x86_64.AppImage)** · [Linux release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/linux-v0.1.1)
 
 ![EnchantedArmsPC launcher](docs/images/launcher.png)
 
@@ -33,7 +33,7 @@ A fan-made PC version of the Xbox 360 RPG, built from your own copy of the game.
 
 ### Windows
 
-1. Download **EnchantedArmsPC-0.5.8-windows-x64.zip** from the release page and extract it into its own folder.
+1. Download **EnchantedArmsPC-0.5.9-windows-x64.zip** from the release page and extract it into its own folder.
 2. Open **EnchantedArmsLauncher.exe**, select your game ISO, then choose **Build game**. The default locations keep the launcher, game and saves together.
 3. Choose your settings and click **Play Enchanted Arms**.
 
@@ -45,11 +45,11 @@ Your saves are in **Saves** inside the game folder. Prefer another location? Cho
 
 ### Linux preview
 
-1. Download [**EnchantedArmsPC-linux-0.1.0-x86_64.AppImage**](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/linux-v0.1.0/EnchantedArmsPC-linux-0.1.0-x86_64.AppImage).
+1. Download [**EnchantedArmsPC-linux-0.1.1-x86_64.AppImage**](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/linux-v0.1.1/EnchantedArmsPC-linux-0.1.1-x86_64.AppImage).
 2. In your file manager’s properties, allow it to run as a program, then open it.
 3. Under **Settings → Game**, choose your ISO and build folder, then **Build game**. When it finishes, click **Play Enchanted Arms**.
 
-This is an experimental Linux preview; gameplay on Linux hardware has not yet been verified. See the [Linux setup guide](https://github.com/IAndrewJJ/EnchantedArmsRecomp/blob/linux-v0.1.0/linux/README.md) for requirements and help.
+This is an experimental Linux preview; gameplay on Linux hardware has not yet been verified. See the [Linux setup guide](https://github.com/IAndrewJJ/EnchantedArmsRecomp/blob/linux-v0.1.1/linux/README.md) for requirements and help.
 
 ## Still being tested
 

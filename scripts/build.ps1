@@ -46,9 +46,12 @@ $buildName = if ($spatialRenderer) { "$Configuration-spatial" } else { $Configur
 $buildDirectory = Join-Path $projectRoot ".local/build/$buildName"
 $resourceCompiler = if ($taskSdkBinDirectory) { (Join-Path $taskSdkBinDirectory 'rc.exe').Replace('\', '/') } else { 'rc' }
 $manifestTool = if ($taskSdkBinDirectory) { (Join-Path $taskSdkBinDirectory 'mt.exe').Replace('\', '/') } else { 'mt' }
-& cmake -S $projectRoot -B $buildDirectory -G Ninja `
+. (Join-Path $PSScriptRoot 'build-cache.ps1')
+$configureOptions = @(Get-GameConfigureOptions $projectRoot $buildDirectory)
+if ($configureOptions.Count) { Write-Output 'Refreshing the build configuration for this folder.' }
+& cmake @configureOptions -S $projectRoot -B $buildDirectory -G Ninja `
     "-DCMAKE_BUILD_TYPE=$Configuration" '-DCMAKE_CXX_COMPILER=clang++' `
-    "-DCMAKE_PREFIX_PATH=$SdkRoot" '-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld' `
+    "-DCMAKE_PREFIX_PATH=$SdkRoot" "-Drexglue_DIR:PATH=$SdkRoot/lib/cmake/rexglue" '-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld' `
     "-DEA_SPATIAL_FSR=$($spatialRenderer.ToString().ToUpperInvariant())" `
     "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompiler" "-DCMAKE_MT:FILEPATH=$manifestTool"
 if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed: $LASTEXITCODE" }

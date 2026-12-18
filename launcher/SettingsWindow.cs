@@ -30,7 +30,8 @@ namespace EnchantedArmsPC
         readonly ComboBox detail = Choice("Original", "Crisp", "Strong");
         readonly ComboBox fps = Choice("30 FPS · Stable", "60 FPS · Stable");
         readonly ComboBox display = Choice("Windowed", "Borderless fullscreen");
-        readonly ComboBox size = Choice("1280 × 720", "1920 × 1080", "2560 × 1440", "3840 × 2160");
+        readonly ComboBox size = Choice(Array.ConvertAll(
+            Preferences.WindowSizes, s => s.Width + " × " + s.Height));
         readonly TrackBar sharpness =
             new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 20,
                            Width = 270, Height = 38,   BackColor = Theme.Background };
@@ -214,12 +215,13 @@ namespace EnchantedArmsPC
             Full(screen, aspect);
             Full(screen, dither);
             Full(screen, frameGraph);
-            var timing = Theme.Label("Choose 30 FPS for the original presentation or 60 FPS " +
-                                         "for smoother motion.",
+            var timing = Theme.Label("At 60 FPS, press Shift+F6 to switch to 30 FPS " +
+                                         "and back during play.",
                                      530);
             timing.ForeColor = Theme.Gold;
             Full(screen, timing);
-            Full(screen, Theme.Label("Borderless fullscreen uses your desktop resolution.", 530));
+            Full(screen, Theme.Label("Borderless fullscreen uses your desktop resolution.\n" +
+                                     "On ultrawide screens, preserve 16:9 to avoid stretching.", 530));
             var gamePage = Page("Your game");
             gamePage.Padding = new Padding(6, 0, 2, 0);
             pages[(int)SettingsPage.Game].Controls.Add(gamePage);
@@ -386,9 +388,8 @@ namespace EnchantedArmsPC
             aa.SelectedIndexChanged += (s, e) =>
             {
                 if (!loading && aa.SelectedIndex == 3)
-                    scale.SelectedIndex = Math.Max(scale.SelectedIndex, Math.Min(3, new[] {
-                        1280, 1920, 2560, 3840
-                    }[Math.Max(0, size.SelectedIndex)] / 1280));
+                    scale.SelectedIndex = Math.Max(scale.SelectedIndex, Math.Min(3,
+                        Preferences.WindowSizes[Math.Max(0, size.SelectedIndex)].Width / 1280));
             };
             LoadValues();
             SelectPage(initialTab);
@@ -420,7 +421,7 @@ namespace EnchantedArmsPC
             detail.SelectedIndex = Settings.TextureDetail;
             fps.SelectedIndex = Array.IndexOf(Preferences.FrameLimits, Settings.FrameLimit);
             display.SelectedIndex = Settings.Fullscreen ? 1 : 0;
-            size.SelectedIndex = Array.IndexOf(new[] { 1280, 1920, 2560, 3840 }, Settings.Width);
+            size.SelectedIndex = Array.FindIndex(Preferences.WindowSizes, s => s.Width == Settings.Width);
             sharpness.Value = Settings.Sharpness;
             sharpnessValue.Text = sharpness.Value + "%";
             dither.Checked = Settings.Dither;
@@ -446,7 +447,7 @@ namespace EnchantedArmsPC
             Settings.TextureDetail = detail.SelectedIndex;
             Settings.FrameLimit = Preferences.FrameLimits[fps.SelectedIndex];
             Settings.Fullscreen = display.SelectedIndex == 1;
-            Settings.Width = new[] { 1280, 1920, 2560, 3840 }[size.SelectedIndex];
+            Settings.Width = Preferences.WindowSizes[size.SelectedIndex].Width;
             Settings.Sharpness = sharpness.Value;
             Settings.Dither = dither.Checked;
             Settings.KeepAspect = aspect.Checked;

@@ -1,6 +1,6 @@
 # Setup help
 
-Use the complete **EnchantedArmsPC-0.5.7-windows-x64.zip** from [release Assets](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.5.7). The GitHub source ZIP and launcher-only CI artifact are not complete player kits. Extract the ZIP before opening the launcher.
+Use the complete **EnchantedArmsPC-0.5.9-windows-x64.zip** from [release Assets](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.5.9). The GitHub source ZIP and launcher-only CI artifact are not complete player kits. Extract the ZIP before opening the launcher.
 
 ## Keeping everything together
 
@@ -9,6 +9,15 @@ Leave **Build location** and **Save location** at their defaults in **Settings �
 If you already built elsewhere, that completed build folder contains its own launcher. Open it there and create the desktop shortcut from that launcher. The original download is no longer needed; keep your ISO and personal files before removing it yourself. Updates do not automatically delete an original download or installation.
 
 To store saves elsewhere, close the game and use **Save location → Choose folder…**, then **Apply**. Existing progress is copied and the old folder remains as a backup. Different saves are never overwritten: if a conflict is reported, choose an empty save folder. Keep external save drives connected while playing. Older hidden saves are moved into **Saves** automatically when the updated launcher opens.
+
+## Portable drives on Windows
+
+Open the launcher inside the moved game folder. Starting with 0.5.9, the next
+rebuild refreshes the compiler configuration automatically if the drive letter
+or folder changed. Leave the build and save locations at their defaults to keep
+them together. An ISO inside the moved folder follows it. If you keep the ISO
+elsewhere and its path changed, select it again. Reconnect separate save drives
+before playing. Keep your existing .local and Saves folders.
 
 ## Requirements
 
@@ -42,7 +51,7 @@ error 225; Python reduced it to `errno=22`, hiding the reason in the popup.
 The SDK has an [upstream report](https://github.com/rexglue/rexglue-sdk/issues/485)
 about the same release archive.
 
-Download the complete 0.5.3 kit and follow the update steps above, keeping `.local`
+Download the current complete kit and follow the update steps above, keeping `.local`
 and `bin`. Setup now uses a separate, checksum-pinned package built from the
 matching public source. It contains the optimized code generator and the runtime
 configuration used by this project, without the unused Release/Debug variants.

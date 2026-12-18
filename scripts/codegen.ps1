@@ -16,6 +16,15 @@ Push-Location $projectRoot
 try {
     & $recompiler codegen 'enchantedarmsrecomp_manifest.toml'
     if ($LASTEXITCODE -ne 0) { throw "ReXGlue code generation failed: $LASTEXITCODE" }
+    # These callbacks have no direct call sites. Missing entries compile
+    # successfully but abort the game when a scene first invokes one.
+    $registry = [IO.File]::ReadAllText((Join-Path $projectRoot 'generated/default/enchantedarmsrecomp_register.cpp'))
+    foreach ($hint in [IO.File]::ReadAllLines((Join-Path $projectRoot 'config/functions.toml'))) {
+        if ($hint -match '^0x([A-Fa-f0-9]{8})\s*=' -and
+            -not $registry.Contains("SetFunction(0x$($Matches[1]),")) {
+            throw "ReXGlue did not register the required callback 0x$($Matches[1])."
+        }
+    }
 } finally {
     Pop-Location
 }

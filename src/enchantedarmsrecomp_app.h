@@ -17,6 +17,7 @@
 #include "fps_counter.h"
 #include "frame_capture.h"
 #include "input_controls.h"
+#include "timing_correction.h"
 
 REXCVAR_DECLARE(bool, ea_trace_input);
 REXCVAR_DECLARE(int32_t, ea_fps_limit);
@@ -55,6 +56,11 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
       event.set_handled(true);
       return;
     }
+    if (IsTimingKey(event)) {
+      if (!event.prev_state()) ea::ToggleOriginalTiming();
+      event.set_handled(true);
+      return;
+    }
     if (ea::IsFpsCounterKey(event)) {
       // SDL reports prev_state for key-repeat: holding F6 toggles only once.
       if (ea::ShouldToggleFpsCounter(event) && imgui_drawer()) {
@@ -79,7 +85,7 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
       event.set_handled(true);
       return;
     }
-    if (ea::IsFpsCounterKey(event) || ea::IsFrameCaptureKey(event)) {
+    if (IsTimingKey(event) || ea::IsFpsCounterKey(event) || ea::IsFrameCaptureKey(event)) {
       event.set_handled(true);
       return;
     }
@@ -218,6 +224,10 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
   }
 
  private:
+  static bool IsTimingKey(const rex::ui::KeyEvent& event) {
+    return event.virtual_key() == rex::ui::VirtualKey::kF6 && event.is_shift_pressed() &&
+           !event.is_ctrl_pressed() && !event.is_alt_pressed() && !event.is_super_pressed();
+  }
   std::unique_ptr<ea::FpsCounterDialog> fps_counter_;
 
   // Override virtual hooks for customization:

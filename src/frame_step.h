@@ -10,8 +10,13 @@ inline void ScaleTextureScroll(float (&velocity)[4], double scale) {
   for (float& component : velocity) component = float(double(component) * scale);
 }
 
-// The original engine expresses simulation steps in 30 Hz frames. Keep the
-// host/audio clocks intact and convert only arguments at engine update entries.
+// A temporary 30 Hz fallback for scripted sequences. Only the two supported
+// launcher modes can opt in. The launcher preference is never rewritten.
+constexpr int SessionLimit(int selected, bool original) {
+  return original && selected == 60 ? 30 : selected;
+}
+
+// Convert host elapsed time into 30 Hz simulation units at engine update entries.
 class FrameStepClock {
  public:
   double Advance(double elapsed_seconds, int requested_fps) {

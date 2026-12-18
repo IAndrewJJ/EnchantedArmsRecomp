@@ -38,6 +38,7 @@ namespace EnchantedArmsPC
             Controls.Add(backdrop);
             Directory.CreateDirectory(Program.Local);
             preferences = LoadPreferences();
+            InstallLocation.RestorePortablePaths(preferences, Program.Root);
             preferences.Normalize();
             if (!String.IsNullOrEmpty(InstallLocation.Unavailable))
             {
@@ -361,7 +362,7 @@ namespace EnchantedArmsPC
                 failed = exit != 0;
                 Program.Diagnostic("Game exited: 0x" + exit.ToString("X8"));
                 if (failed)
-                    lastFailure = "The game closed unexpectedly. You can try again.";
+                    lastFailure = "Game closed (0x" + exit.ToString("X8") + "). See .local/runtime.";
             }
             catch (InvalidOperationException)
             {

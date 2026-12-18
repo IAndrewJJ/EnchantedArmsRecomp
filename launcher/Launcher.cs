@@ -102,6 +102,9 @@ namespace EnchantedArmsPC
                 string diagnostics = CurrentNativeDirectory;
                 if (File.Exists(Path.Combine(diagnostics, "enchantedarmsrecomp.exe")))
                     return diagnostics;
+                string cheats = Path.Combine(Root, "bin", "graphics-0.3.7");
+                if (File.Exists(Path.Combine(cheats, "enchantedarmsrecomp.exe")))
+                    return cheats;
                 string saves = Path.Combine(Root, "bin", "graphics-0.3.6");
                 if (File.Exists(Path.Combine(saves, "enchantedarmsrecomp.exe")))
                     return saves;

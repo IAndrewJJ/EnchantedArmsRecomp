@@ -59,6 +59,26 @@ namespace EnchantedArmsPC
                 Check(File.ReadAllText(Path.Combine(saves, relative)) == "new progress",
                       "Portable folder lost saves");
 
+                string oldRoot = @"E:\Games\Portable";
+                string cache = Path.Combine(root, ".local", "build", "RelWithDebInfo-spatial",
+                                            "CMakeCache.txt");
+                Directory.CreateDirectory(Path.GetDirectoryName(cache));
+                File.WriteAllText(cache, "CMAKE_HOME_DIRECTORY:INTERNAL=E:/Games/Portable");
+                File.WriteAllText(Path.Combine(root, "disc.iso"), "fixture");
+                var portable = new Preferences { Iso = Path.Combine(oldRoot, "disc.iso"),
+                                                 BuildLocation = oldRoot };
+                InstallLocation.RestorePortablePaths(portable, root);
+                Check(portable.BuildLocation == "" && portable.Iso == Path.Combine(root, "disc.iso"),
+                      "Moved installation did not find its own ISO");
+                string externalIso = @"E:\Games\Portable-other\disc.iso";
+                Check(InstallLocation.Relocate(externalIso, oldRoot, root) == externalIso,
+                      "External ISO moved with the launcher");
+                var separate = new Preferences { Iso = Path.Combine(oldRoot, "disc.iso"),
+                                                 BuildLocation = @"D:\Other installation" };
+                InstallLocation.RestorePortablePaths(separate, root);
+                Check(separate.BuildLocation == @"D:\Other installation" &&
+                          separate.Iso == Path.Combine(oldRoot, "disc.iso"),
+                      "Separate build was redirected");
                 string custom = Path.Combine(temporary, "My saved games");
                 preferences.SaveLocation = custom;
                 SaveStorage.Prepare(root, preferences);

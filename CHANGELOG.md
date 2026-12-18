@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.9 — Portable builds and gameplay troubleshooting
+
+- Rebuild after a Windows drive letter or folder change. Keep the ISO inside the game folder to move it with the launcher.
+- Select 3440 × 1440 in windowed mode. Aspect preservation keeps the original camera framing and adds side bars.
+- Press Shift+F6 at 60 FPS to try 30 FPS during play. Press it again to switch back. The setting resets when the game closes.
+- Rebuild with Update Game for native 0.3.8. Seven missing callbacks are now registered. Transition and battle logging and Windows crash reports have been improved.
+- The South Hall battle stall and Londinus Plains ladder crash still need playtesting. See [known issues](docs/KNOWN_ISSUES.md).
+
 ## 0.5.8 — Optional Windows cheats
 
 - Add Settings → Cheats with infinite HP, EP, TB and SP, plus 2×/5×/10× money

@@ -7,6 +7,9 @@
 #include "../../src/frame_step.h"
 
 int main() {
+  static_assert(ea::SessionLimit(60, true) == 30 && ea::SessionLimit(60, false) == 60);
+  static_assert(ea::SessionLimit(30, true) == 30 && ea::SessionLimit(30, false) == 30);
+  static_assert(ea::SessionLimit(0, true) == 0);
   ea::FrameStepClock clock;
   // UV increments must advance at the same speed at both frame rates, including
   // negative scrolling. Neither the accumulated UV nor its wrap period changes.

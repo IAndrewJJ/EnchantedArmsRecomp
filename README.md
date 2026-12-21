@@ -12,7 +12,7 @@ Revisit Enchanted Arms on Windows with smoother battles, mouse controls and an o
 - **Golem encyclopedia** — Discover entries as you play. Check stats and skills, rotate models and zoom in for a closer look.
 - **PC controls** — Click through menus, move characters on the battle grid and target enemies with the mouse. Hold Shift to sprint or use a controller.
 - **Faster battles** — Cycle through 1×, 2× and 4× action playback with Y. Press F7 for automatic dialogue with longer pauses on longer lines.
-- **Save protection** — Continue from a rolling post-battle checkpoint. The launcher backs up manual saves and can repair a blank slot header when a backup matches your progress.
+- **Autosave** — The game automatically saves your progress after each battle. Choose **Continue** on the title screen to resume from your latest checkpoint.
 - **Graphics** — Choose 30 or 60 FPS, higher resolutions, FSR upscaling, sharpening and texture filtering. This preview also improves lighting and frame pacing.
 
 ![London City](docs/images/london-city.png)

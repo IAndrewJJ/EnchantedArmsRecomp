@@ -18,7 +18,10 @@ REXCVAR_DEFINE_BOOL(ea_frame_graph, false, "Enchanted Arms",
 
 namespace ea {
 namespace {
-std::atomic<uint64_t> game_frames{0};
+std::atomic<uint64_t> game_frames{0}, overlay_paints{0};
+const void* achievement_toast = nullptr;
+std::array<const void*, 2> passive_dialogs{};
+
 constexpr size_t kGraphSamples = 180;
 std::array<std::atomic<float>, kGraphSamples> frame_times{};
 std::atomic<uint64_t> graph_sequence{0};
@@ -26,6 +29,29 @@ double Now() {
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 }  // namespace
+
+FrameDrivenDialog::FrameDrivenDialog(rex::ui::ImGuiDrawer* drawer) : ImGuiDialog(drawer) {
+  for (auto& slot : passive_dialogs) {
+    if (!slot) {
+      slot = static_cast<rex::ui::ImGuiDialog*>(this);
+      break;
+    }
+  }
+}
+FrameDrivenDialog::~FrameDrivenDialog() {
+  for (auto& slot : passive_dialogs)
+    if (slot == static_cast<rex::ui::ImGuiDialog*>(this)) slot = nullptr;
+}
+
+void SetAchievementToast(const rex::ui::ImGuiDialog* toast) { achievement_toast = toast; }
+#if defined(_WIN32)
+extern "C" __declspec(dllexport) bool EAFrameDrivenDialog(const void* dialog) {
+  return dialog && (dialog == passive_dialogs[0] || dialog == passive_dialogs[1] ||
+                    dialog == achievement_toast);
+}
+#endif
+uint64_t OverlayPaintCount() { return overlay_paints.load(std::memory_order_relaxed); }
+void RecordOverlayPaint() { overlay_paints.fetch_add(1, std::memory_order_relaxed); }
 
 void RecordGameFrame() {
   game_frames.fetch_add(1, std::memory_order_relaxed);
@@ -55,7 +81,7 @@ bool ShouldToggleFpsCounter(const rex::ui::KeyEvent& event) {
 }
 
 FpsCounterDialog::FpsCounterDialog(rex::ui::ImGuiDrawer* drawer)
-    : ImGuiDialog(drawer), tracker_(GameFrameCount(), Now()) {}
+    : FrameDrivenDialog(drawer), tracker_(GameFrameCount(), Now()) {}
 
 void FpsCounterDialog::OnDraw(ImGuiIO& io) {
   DrawFpsCounter(tracker_.Update(GameFrameCount(), Now()), io);

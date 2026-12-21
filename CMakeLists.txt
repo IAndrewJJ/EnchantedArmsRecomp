@@ -40,6 +40,7 @@ set(ENCHANTEDARMSRECOMP_SOURCES
     src/main.cpp
     src/audio_runtime.cpp
     src/input_diagnostics.cpp
+    src/golem_book.cpp
     src/scene_dispatch.cpp
     src/frame_pacing.cpp
     src/timing_correction.cpp

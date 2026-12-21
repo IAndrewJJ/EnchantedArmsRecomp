@@ -341,6 +341,11 @@ def main():
             prepare_toolchain(local)
         if args.tools_only:
             return
+        try:
+            from golem_turntable import prepare
+            prepare(local, local/"game")
+        except Exception as exc:
+            print(f"Optional 3D previews unavailable: {exc}")
         say("STAGE: Generating and compiling native code (this can take a while)")
         powershell = str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe")
         subprocess.run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",

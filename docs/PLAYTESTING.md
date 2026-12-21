@@ -31,3 +31,17 @@ Reported defects are tracked in [known issues](KNOWN_ISSUES.md): EA-001 (The Die
 Keep the entire installed folder when updating. From 0.5.6, saves default to the visible `Saves` folder inside the game folder. Older `.local/runtime/user` saves are moved there automatically. You can choose another save folder in **Settings → Game → Save location** with the game closed; current progress is copied without replacing different saves. Back up the entire selected save folder. `.local/runtime/cache` holds shader caches; keep `.local` when updating.
 
 Close the game before updating or copying a private save backup. Include the build, GPU/driver, location, input device and reproduction steps in issues. Avoid attaching game data, translated code, shader caches, dumps or private save backups to public issues.
+
+## Windows preview checks
+
+- In Buy Core Material, hover between items with different prices. Check that the description changes with the arrow and the amount dialog uses the selected price. Click the left or right half of the amount line to subtract or add. Right-click to cancel before buying.
+- In Swap Golems, select a filled row on the left. Check the reserve list and Remove on the right. Right-click to return without making a change.
+- At the casino, check the exchange counter and compare prize descriptions with the highlighted rows. Record any missed clicks with F8.
+
+## Backups and crash reports
+
+The Windows launcher keeps up to ten recent save archives under `.local/save-backups` in the build folder. It checks the selected save folder before play, during play and on normal exit. It can take several seconds for a new save to appear in a backup. Copy archives elsewhere before uninstalling.
+
+To restore, close the game and launcher. Copy the current save folder somewhere safe first. Extract the chosen ZIP into the selected save folder, keeping its directory structure. This replaces matching slots and system data together. Slots created after the backup may still be present.
+
+After a crash, look in `.local/runtime/crashes` for a text report matching the session. Review it for personal information before sharing. Include the last action and whether it happens again on the same save.

@@ -10,7 +10,18 @@ bool IsFpsCounterKey(const rex::ui::KeyEvent& event);
 bool ShouldToggleFpsCounter(const rex::ui::KeyEvent& event);
 void DrawFpsCounter(const FrameRateSample& sample, ImGuiIO& io);
 
-class FpsCounterDialog final : public rex::ui::ImGuiDialog {
+void SetAchievementToast(const rex::ui::ImGuiDialog* toast);
+void RecordOverlayPaint();
+uint64_t OverlayPaintCount();
+// Only passive overlays can rely exclusively on guest frame notifications.
+// Registration and drawing both run on the UI thread.
+class FrameDrivenDialog : public rex::ui::ImGuiDialog {
+ public:
+  explicit FrameDrivenDialog(rex::ui::ImGuiDrawer* drawer);
+  ~FrameDrivenDialog() override;
+};
+
+class FpsCounterDialog final : public FrameDrivenDialog {
  public:
   explicit FpsCounterDialog(rex::ui::ImGuiDrawer* drawer);
  protected:

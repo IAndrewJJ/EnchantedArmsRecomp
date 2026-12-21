@@ -10,6 +10,13 @@ inline void ScaleTextureScroll(float (&velocity)[4], double scale) {
   for (float& component : velocity) component = float(double(component) * scale);
 }
 
+// The menu worker wakes independently of presentation. One original
+// animation tick represents 1/30 s, regardless of worker wake frequency.
+inline double MenuBackgroundStep(double seconds) {
+  if (!std::isfinite(seconds) || seconds < 0 || seconds > .25) return .5;
+  return std::min(seconds * 30.0, 2.0);
+}
+
 // A temporary 30 Hz fallback for scripted sequences. Only the two supported
 // launcher modes can opt in. The launcher preference is never rewritten.
 constexpr int SessionLimit(int selected, bool original) {
@@ -28,6 +35,37 @@ class FrameStepClock {
     return std::clamp(elapsed_seconds * 30.0, 0.000001, 2.0);
   }
 };
+
+// The caller supplies positive steps capped at two. Carry the remainder
+// across frames so low frame rates do not slow down the world effects.
+struct EffectClock {
+  double remainder = 0.0;
+  unsigned Advance(double step) {
+    remainder += step;
+    const auto ticks = static_cast<unsigned>(remainder);
+    remainder -= ticks;
+    return ticks;
+  }
+};
+
+// The festival reflection uses 32 stacked images. Choose a whole number
+// of rows once per swap, shared by every mesh that draws the same water.
+struct ReflectionClock {
+  EffectClock clock;
+  unsigned Advance(double step, bool active) {
+    if (!active) {
+      clock = {};
+      return 1;
+    }
+    return clock.Advance(step);
+  }
+};
+
+// VMX loads reverse the four float lanes on the host. The vertical
+// increment at guest offset 4 is therefore host lane 2.
+inline bool ReflectionScroll(const float (&v)[4]) {
+  return v[0] == 0 && v[1] == 0 && v[2] == 1.f / 32 && v[3] == 0;
+}
 
 // An engine entry may forward its already-scaled argument to another entry.
 // Scope nesting prevents that argument from receiving a second correction.

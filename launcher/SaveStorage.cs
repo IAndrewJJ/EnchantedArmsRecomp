@@ -17,9 +17,15 @@ namespace EnchantedArmsPC
         }
         internal static string Selected(string root, Preferences preferences)
         {
-            return String.IsNullOrWhiteSpace(preferences.SaveLocation)
+            return File.Exists(Path.Combine(root, ".local", "golem-test.txt")) ||
+                   String.IsNullOrWhiteSpace(preferences.SaveLocation)
                        ? Path.Combine(root, "Saves")
                        : Path.GetFullPath(preferences.SaveLocation.Trim());
+        }
+        internal static string SessionFolder(string root, Preferences preferences)
+        {
+            string folder = Selected(root, preferences);
+            return preferences.DualCampaign ? Path.Combine(folder, "DualDisc") : folder;
         }
         internal static string Validate(string root, string path)
         {
@@ -27,6 +33,8 @@ namespace EnchantedArmsPC
                 throw new InvalidOperationException("Choose a full folder path for your saves.");
             string target = Uninstall.NormalizeRoot(path.Trim());
             InstallLocation.RegularPath(target);
+            if (File.Exists(Path.Combine(target, ".ea-dual-save")))
+                throw new InvalidOperationException("Choose the parent save folder. DualDisc is managed separately.");
             if (File.Exists(target) || InstallLocation.Same(target, root) ||
                 Uninstall.IsInside(root, target) || InstallLocation.ProjectFolder(target))
                 throw new InvalidOperationException("Choose a dedicated save folder, such as the " +
@@ -41,6 +49,19 @@ namespace EnchantedArmsPC
                         "Choose a save folder outside the game's tools and program files.");
             }
             return target;
+        }
+        internal static string PrepareSession(string root, Preferences preferences)
+        {
+            string folder = Prepare(root, preferences);
+            if (!preferences.DualCampaign) return folder;
+            string dual = Path.Combine(folder, "DualDisc");
+            string marker = Path.Combine(dual, ".ea-dual-save");
+            InstallLocation.RegularPath(marker);
+            if (Directory.Exists(dual) && !File.Exists(marker) && Directory.GetFileSystemEntries(dual).Length != 0)
+                throw new IOException("DualDisc already contains other files. Choose a different save folder.");
+            Directory.CreateDirectory(dual);
+            if (!File.Exists(marker)) File.WriteAllText(marker, "EnchantedArmsPC dual campaign");
+            return dual;
         }
         static string Hash(string path)
         {
@@ -85,6 +106,8 @@ namespace EnchantedArmsPC
             {
                 string target = Path.Combine(destination, file.Substring(source.Length + 1));
                 InstallLocation.RegularPath(target);
+            if (File.Exists(Path.Combine(target, ".ea-dual-save")))
+                throw new InvalidOperationException("Choose the parent save folder. DualDisc is managed separately.");
                 if (Directory.Exists(target) || (File.Exists(target) && Hash(file) != Hash(target)))
                     throw new InvalidOperationException(
                         "That folder already contains different saved progress. Choose an empty " +

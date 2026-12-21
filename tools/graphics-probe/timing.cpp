@@ -10,6 +10,43 @@ int main() {
   static_assert(ea::SessionLimit(60, true) == 30 && ea::SessionLimit(60, false) == 60);
   static_assert(ea::SessionLimit(30, true) == 30 && ea::SessionLimit(30, false) == 30);
   static_assert(ea::SessionLimit(0, true) == 0);
+  for (int wakes : {30, 60, 120, 200}) {
+    double ticks = 0;
+    for (int i = 0; i < wakes; ++i) ticks += ea::MenuBackgroundStep(1.0 / wakes);
+    assert(std::abs(ticks - 30.0) < 1e-8);
+  }
+  assert(ea::MenuBackgroundStep(1.0) == .5);
+  assert(ea::MenuBackgroundStep(0.0) == 0);
+  ea::EffectClock effects;
+  for (int frame = 0; frame < 3600; ++frame) {
+    if (effects.Advance(0.5) != unsigned(frame % 2))
+      throw std::runtime_error("Environmental effect clock lost a half step");
+  }
+  for (int cycle = 0; cycle < 600; ++cycle) {
+    unsigned ticks = 0;
+    for (double step : {0.375, 0.875, 0.5, 1.25, 2.0}) ticks += effects.Advance(step);
+    if (ticks != 5 || effects.remainder != 0)
+      throw std::runtime_error("Uneven frame times changed effect duration");
+  }
+  ea::ReflectionClock reflections;
+  double elapsedTicks = 0;
+  unsigned rows = 0;
+  for (int i = 0; i < 3600; ++i) {
+    const double dt = i < 600 ? .5 : (i % 3 ? .47 : .76);
+    const unsigned n = reflections.Advance(dt, true);
+    elapsedTicks += dt;
+    rows += n;
+    float strip[4] = {0, 0, 1.f / 32, 0};
+    if (!ea::ReflectionScroll(strip)) throw std::runtime_error("Missed vertical atlas");
+    ea::ScaleTextureScroll(strip, n);
+    if (std::floor(strip[2] * 32) != strip[2] * 32 || std::abs(elapsedTicks - rows) > 1.00001 ||
+        (i == 599 && rows != 300))
+      throw std::runtime_error("Fractional or drifting reflection frame");
+  }
+  float horizontal[4] = {0, 0, 0, 1.f / 32};
+  if (ea::ReflectionScroll(horizontal) || reflections.Advance(1, false) != 1 ||
+      reflections.Advance(.5, true) != 0 || reflections.Advance(.5, true) != 1)
+    throw std::runtime_error("Reflection mode switch failed");
   ea::FrameStepClock clock;
   // UV increments must advance at the same speed at both frame rates, including
   // negative scrolling. Neither the accumulated UV nor its wrap period changes.

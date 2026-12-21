@@ -28,6 +28,11 @@ int main(int argc, char** argv) {
   // RGBX red, green / blue, white. Unspecified alpha must not become transparent.
   // Last row is deliberately unpadded, matching the SDK RawImage contract.
   image.data = {255,0,0,0, 0,255,0,0, 7,7,7,7, 0,0,255,0, 255,255,255,0};
+  rex::ui::RawImage sheet;
+  if (ea::AddBurstSample(image,sheet,1) || ea::AddBurstSample(image,sheet,24)) return 8;
+  for(unsigned i=0;i<24;++i)if(!ea::AddBurstSample(image,sheet,i))return 9;
+  if(sheet.width!=1920||sheet.height!=1620||sheet.data[0]!=255||
+     sheet.data[4*479+1]!=255||sheet.data[sheet.data.size()-4]!=255)return 10;
   if (!ea::WriteCapturePng(image, argv[1], error)) { std::cerr << error; return 7; }
   std::cout << "PASS: frame interval percentiles, bounded sampling, stalls/reset, F8 modifiers, PNG encoding from padded RGBX.\n";
 }

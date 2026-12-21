@@ -138,6 +138,11 @@ namespace EnchantedArmsPC
                 Program.InstanceName("C:\\game", "WinSta0\\Default") ==
                     Program.InstanceName("C:\\other", "WinSta0\\Default"))
                 return 17;
+            var pointer = new Preferences().ControlArguments(true);
+            if (!pointer.Contains("--ea_pointer=BAQMAAAAAAAAAA") ||
+                !pointer.Contains("--keybind_b=E,Backspace,Quote") ||
+                !pointer.Contains("--keybind_right_trigger=O") || !pointer.Contains("--mnk_mouse"))
+                return 92;
             var controls = new Preferences { LeftDeadzone = 15,    RightDeadzone = 20,
                                              CameraResponse = 125, MouseSensitivity = 150,
                                              InvertCameraY = true, MouseCamera = true,
@@ -156,6 +161,7 @@ namespace EnchantedArmsPC
                 !controls.ControlArguments(false).Contains("--keybind_a=Ctrl+G"))
                 return 25;
             if (Preferences.ValidBinding("F2") || Preferences.ValidBinding("F6") ||
+                Preferences.ValidBinding("F7") || !Preferences.ValidBinding("F9") ||
                 Preferences.ValidBinding("F8") || Preferences.ValidBinding("Ctrl+invalid"))
                 return 26;
             controls.Normalize();
@@ -241,7 +247,7 @@ namespace EnchantedArmsPC
                 }
             if (!Enum.GetNames(typeof(SettingsPage))
                      .SequenceEqual(new[] { "Graphics", "Display", "Game", "Controls", "Textures",
-                                            "Cheats", "Updates" }))
+                                            "Cheats", "Updates", "Content" }))
                 return 35;
             using (var dialog =
                        new SettingsWindow(new Preferences(), false, true, SettingsPage.Game))
@@ -254,6 +260,14 @@ namespace EnchantedArmsPC
                 if (saveLocation == null || saveLocation.Enabled ||
                     !InstallLocation.Same(saveLocation.Text, Path.Combine(Program.Root, "Saves")))
                     return 39;
+            }
+            using (var dialog = new SettingsWindow(new Preferences(), true, false, SettingsPage.Content))
+            {
+                dialog.ReadValues();
+                if (dialog.Settings.ExtraScenes ||
+                    dialog.Controls.Find("ExtraScenes", true).Single().Enabled ||
+                    dialog.Controls.Find("Ps3Iso", true).Length != 1)
+                    return 40;
             }
             foreach (string unsafeLocation in new[] { "", "relative/path",
                                                       Path.GetPathRoot(Program.Root),

@@ -1,5 +1,7 @@
 #include "frame_capture.h"
 #include <chrono>
+#include <thread>
+#include <cstring>
 #include <limits>
 #if defined(_WIN32)
 #include <wincodec.h>
@@ -7,6 +9,57 @@
 #endif
 
 namespace ea {
+bool IsBurstKey(const rex::ui::KeyEvent& event) {
+  return event.virtual_key() == rex::ui::VirtualKey::kF8 && event.is_shift_pressed() &&
+      !event.is_ctrl_pressed() && !event.is_alt_pressed() && !event.is_super_pressed();
+}
+
+// Bound storage to one readback and a single contact sheet. Encode only after
+// sampling, so PNG compression doesn't separate the individual captures.
+bool AddBurstSample(const rex::ui::RawImage& frame, rex::ui::RawImage& sheet, unsigned index) {
+  constexpr unsigned w = 480, h = 270, cols = 4, rows = 6;
+  if (index >= cols * rows || !frame.width || !frame.height ||
+      frame.stride < uint64_t(frame.width)*4 || frame.stride > UINT32_MAX ||
+      frame.data.size() < uint64_t(frame.height-1)*frame.stride + uint64_t(frame.width)*4)
+    return false;
+  if (!index) {
+    sheet.width=w*cols; sheet.height=h*rows; sheet.stride=sheet.width*4;
+    sheet.data.assign(sheet.stride*sheet.height,0);
+  }
+  if (sheet.stride != w*cols*4 || sheet.data.size()!=w*cols*4*h*rows) return false;
+  for (unsigned y=0;y<h;++y) {
+    auto* row=frame.data.data()+((2*y+1)*uint64_t(frame.height)/(2*h))*frame.stride;
+    auto* dest=sheet.data.data()+((index/cols)*h+y)*sheet.stride+(index%cols)*w*4;
+    for(unsigned x=0;x<w;++x) {
+      auto source=(2*x+1)*uint64_t(frame.width)/(2*w);
+      std::memcpy(dest+4*x,row+4*source,4);
+    }
+  }
+  return true;
+}
+
+bool CaptureBurst(rex::ui::Presenter& presenter, const std::filesystem::path& directory,
+                  std::filesystem::path& saved_path, std::string& error) {
+  using namespace std::chrono;
+  rex::ui::RawImage frame, sheet;
+  auto stamp=duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+  auto start=steady_clock::now();
+  for(unsigned i=0;i<24;++i){
+    auto next=steady_clock::now()+milliseconds(25);
+    if(steady_clock::now()-start>seconds(2) || !presenter.CaptureGuestOutput(frame) ||
+       !AddBurstSample(frame,sheet,i)){
+      error="Could not sample the scene within two seconds";
+      return false;
+    }
+    if(i<23)std::this_thread::sleep_until(next);
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(directory,ec);
+  if(ec){error=ec.message();return false;}
+  saved_path=directory/("burst-"+std::to_string(stamp)+".png");
+  return WriteCapturePng(sheet,saved_path,error);
+}
+
 bool IsFrameCaptureKey(const rex::ui::KeyEvent& event) {
   return event.virtual_key() == rex::ui::VirtualKey::kF8 && !event.is_shift_pressed() &&
       !event.is_ctrl_pressed() && !event.is_alt_pressed() && !event.is_super_pressed();

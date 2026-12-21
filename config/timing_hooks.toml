@@ -30,3 +30,18 @@ address = 0x821B1254
 name = "EAInterfaceFrameStep"
 registers = ["f1"]
 after_instruction = true
+
+# The combat dispatcher consumes f30 in complete f31 simulation steps.
+# Set the budget after the built-in Y fast-forward calculation.
+[[midasm_hook]]
+address = 0x82185E78
+name = "EABattleBudget"
+registers = ["f30", "f31", "r8"]
+after_instruction = true
+
+# Character appearance palettes normalize the selected index by (count - 1).
+# A single palette has index zero and must map to coordinate zero.
+[[midasm_hook]]
+address = 0x820DE30C
+name = "EACharacterPalette"
+registers = ["f12", "f13"]

@@ -436,10 +436,13 @@ namespace EnchantedArmsPC
                 string directory = Environment.GetFolderPath(folder);
                 if (String.IsNullOrEmpty(directory))
                     continue;
-                string path = Path.Combine(directory, "EnchantedArmsPC.lnk");
-                if (File.Exists(path) &&
-                    ShortcutTargets(path, Path.Combine(root, "EnchantedArmsLauncher.exe")))
-                    File.Delete(path);
+                foreach (string name in new[] { "EnchantedArmsPC.lnk", "EnchantedArmsPC - Dual Disc Preview.lnk", "EnchantedArmsPC - Golem Test.lnk", "EnchantedArmsPC - Golem Campaign.lnk", "EnchantedArmsPC - Battle Trials.lnk", "EnchantedArmsPC - Battle Trials 2.lnk" })
+                {
+                    string path = Path.Combine(directory, name);
+                    if (File.Exists(path) &&
+                        ShortcutTargets(path, Path.Combine(root, "EnchantedArmsLauncher.exe")))
+                        File.Delete(path);
+                }
             }
         }
         internal static int RunHelper(string receipt)

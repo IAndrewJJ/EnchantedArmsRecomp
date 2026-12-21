@@ -1,0 +1,105 @@
+{
+  "sdk_commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+  "files": [
+    {
+      "path": "src/graphics/pipeline/texture/cache.cpp",
+      "replacements": [
+        {
+          "before": "TextureCache::Texture::~Texture() {",
+          "after": "TextureCache::Texture::~Texture() {\n  // FireWatches may clear and recycle either handle from another thread.\n  // Protect the tests as well as both removals with the same recursive lock.\n  auto watch_lock = texture_cache_.global_critical_region_.Acquire();"
+        },
+        {
+          "before": "  if (in_usage_list_) {\n    if (used_previous_) {",
+          "after": "  watch_lock.unlock();\n\n  if (in_usage_list_) {\n    if (used_previous_) {"
+        },
+        {
+          "before": "  texture.MakeUpToDateAndWatch(global_critical_region_.Acquire());",
+          "after": "  // If the other part was invalidated during the upload, leave it dirty.\n  {\n    auto lock = global_critical_region_.Acquire();\n    if ((!pending_load.load_base && texture.base_outdated(lock)) ||\n        (!pending_load.load_mips && texture.mips_outdated(lock))) {\n      texture_became_outdated_.store(true, std::memory_order_release);\n      return false;\n    }\n    texture.MakeUpToDateAndWatch(lock);\n  }"
+        },
+        {
+          "before": "  std::vector<PendingTextureLoad> pending_texture_loads;\n  std::vector<PendingSharedMemoryRange> pending_shared_memory_ranges;",
+          "after": "  // The 32-bit fetch mask bounds the batch. Each slot can request two\n  // signedness variants, each with base and mip ranges. No per-draw heap churn.\n  PendingTextureLoad pending_texture_loads[64];\n  std::pair<uint32_t, uint32_t> pending_pairs[128];\n  size_t load_count = 0, range_count = 0;"
+        },
+        {
+          "before": "    for (const PendingTextureLoad& pending_load : pending_texture_loads) {\n      if (pending_load.texture == texture) {",
+          "after": "    for (size_t i = 0; i < load_count; ++i) {\n      if (pending_texture_loads[i].texture == texture) {"
+        },
+        {
+          "before": "    pending_texture_loads.push_back(pending_load);",
+          "after": "    pending_texture_loads[load_count++] = pending_load;"
+        },
+        {
+          "before": "      pending_shared_memory_ranges.push_back(pending_ranges[i]);",
+          "after": "      pending_pairs[range_count++] = {pending_ranges[i].start, pending_ranges[i].length};"
+        },
+        {
+          "before": "                    uint32_t(pending_texture_loads.size()));\n  COUNT_profile_set(\"gpu/texture_cache/request_textures_pending_range_count\",\n                    uint32_t(pending_shared_memory_ranges.size()));\n\n  bool batched_shared_memory_request_succeeded = true;\n  std::vector<std::pair<uint32_t, uint32_t>> pending_shared_memory_range_pairs;\n  if (!pending_shared_memory_ranges.empty()) {\n    pending_shared_memory_range_pairs.reserve(pending_shared_memory_ranges.size());\n    for (const PendingSharedMemoryRange& pending_range : pending_shared_memory_ranges) {\n      pending_shared_memory_range_pairs.emplace_back(pending_range.start, pending_range.length);\n    }\n    batched_shared_memory_request_succeeded = shared_memory().RequestRanges(\n        pending_shared_memory_range_pairs.data(), pending_shared_memory_range_pairs.size());\n  }\n\n  if (batched_shared_memory_request_succeeded) {\n    for (const PendingTextureLoad& pending_load : pending_texture_loads) {\n      CommitPreparedTextureLoad(pending_load);\n    }\n  } else {\n    for (const PendingTextureLoad& pending_load : pending_texture_loads) {\n      if (pending_load.texture != nullptr) {\n        LoadTextureData(*pending_load.texture);\n      }\n    }\n  }\n",
+          "after": "                    uint32_t(load_count));\n  COUNT_profile_set(\"gpu/texture_cache/request_textures_pending_range_count\",\n                    uint32_t(range_count));\n\n  if (load_count) {\n    const bool resident = shared_memory().RequestRanges(pending_pairs, range_count);\n    for (size_t i = 0; i < load_count; ++i) {\n      const auto& load = pending_texture_loads[i];\n      if (resident) {\n        CommitPreparedTextureLoad(load);\n      } else {\n        LoadTextureData(*load.texture);\n      }\n    }\n  }\n"
+        },
+        {
+          "before": "      if (REXCVAR_GET(gpu_allow_invalid_fetch_constants)) {\n        break;\n      }",
+          "after": "      if (REXCVAR_GET(gpu_allow_invalid_fetch_constants)) {\n        break;\n      }\n      // The game binds this unused descriptor every frame. Preserve rejection\n      // and the initial diagnostic without formatting thousands of duplicates.\n      if (fetch.dword_0 == 0x4800 && !fetch.dword_1 && !fetch.dword_2 &&\n          fetch.dword_3 == 0x01280000 && fetch.dword_4 == 3 && !fetch.dword_5) {\n        static thread_local bool reported_empty_fetch = false;\n        if (reported_empty_fetch) return;\n        reported_empty_fetch = true;\n      }"
+        }
+      ]
+    },
+    {
+      "path": "src/graphics/d3d12/texture_cache.cpp",
+      "replacements": [
+        {
+          "before": "  uint64_t last_scaled =\n      (uint64_t(start_unscaled + (length_unscaled - 1)) * draw_resolution_scale_area +\n       length_scaled_alignment_bits) &\n      ~length_scaled_alignment_bits;\n\n",
+          "after": "  // Match MakeScaledResolveRangeCurrent: align the byte count, then\n  // compute the inclusive endpoint. Never map a heap beyond physical memory.\n  const uint64_t scaled_bytes =\n      (uint64_t(length_unscaled) * draw_resolution_scale_area + length_scaled_alignment_bits) &\n      ~length_scaled_alignment_bits;\n  const uint64_t last_scaled = first_scaled + scaled_bytes - 1;\n  if (last_scaled >= uint64_t(SharedMemory::kBufferSize) * draw_resolution_scale_area) {\n    return false;\n  }\n\n"
+        },
+        {
+          "before": "  uint64_t last_scaled = start_scaled + (length_scaled - 1);",
+          "after": "  uint64_t last_scaled = start_scaled + (length_scaled - 1);\n  if (last_scaled >= uint64_t(SharedMemory::kBufferSize) * draw_resolution_scale_area) {\n    return false;\n  }"
+        },
+        {
+          "before": "  assert_not_null(new_buffer);\n  ID3D12Resource* new_buffer_resource = new_buffer->resource();",
+          "after": "  if (!new_buffer) {\n    REXGPU_ERROR(\"D3D12TextureCache: scaled resolve buffer unavailable\");\n    return false;\n  }\n  ID3D12Resource* new_buffer_resource = new_buffer->resource();"
+        },
+        {
+          "before": "  UINT64 host_slice_size_base;",
+          "after": "  UINT64 host_slice_size_base = 0;"
+        },
+        {
+          "before": "  assert_true(level_first <= level_last);",
+          "after": "  if (level_first > level_last || level_last >= xenos::kTextureMaxMips) return false;"
+        },
+        {
+          "before": "    copy_buffer_size += level_host_slice_size * array_size;",
+          "after": "    // The shader offsets and scratch allocation are both 32-bit.\n    if (!array_size || !level_host_slice_size ||\n        level_host_slice_size > (UINT32_MAX - copy_buffer_size) / array_size) {\n      REXGPU_ERROR(\"D3D12TextureCache: invalid texture upload footprint\");\n      return false;\n    }\n    copy_buffer_size += level_host_slice_size * array_size;"
+        }
+      ]
+    },
+    {
+      "path": "src/graphics/d3d12/command_processor.cpp",
+      "replacements": [
+        {
+          "before": "  size = rex::align(size, kScratchBufferSizeIncrement);",
+          "after": "  if (size > UINT32_MAX - (kScratchBufferSizeIncrement - 1)) return nullptr;\n  size = rex::align(size, kScratchBufferSizeIncrement);"
+        },
+        {
+          "before": "      if (SUCCEEDED(direct_queue->Signal(queue_operations_since_submission_fence_, fence_value) &&\n                    SUCCEEDED(queue_operations_since_submission_fence_->SetEventOnCompletion(\n                        fence_value, fence_completion_event_)))) {\n        PROFILE_CMD_BUFFER_STALL();\n        WaitForSingleObject(fence_completion_event_, INFINITE);\n",
+          "after": "      // Signal returns S_OK (zero) on success. Test each HRESULT separately\n      // so a successful signal never skips registration of the wakeup event.\n      if (SUCCEEDED(direct_queue->Signal(queue_operations_since_submission_fence_, fence_value)) &&\n          SUCCEEDED(queue_operations_since_submission_fence_->SetEventOnCompletion(\n              fence_value, fence_completion_event_)) &&\n          WaitForSingleObject(fence_completion_event_, INFINITE) == WAIT_OBJECT_0 &&\n          queue_operations_since_submission_fence_->GetCompletedValue() == fence_value) {\n"
+        },
+        {
+          "before": "  if (submission_completed_ < await_submission) {\n    REXGPU_ERROR(",
+          "after": "  // UINT64_MAX means device removal, not completion of all in-flight work.\n  if (submission_completed_ == UINT64_MAX) {\n    submission_completed_ = submission_completed_before;\n    return;\n  }\n  if (submission_completed_ < await_submission) {\n    REXGPU_ERROR("
+        },
+        {
+          "before": "  // TODO(Triang3l): If failed to await (completed submission < awaited frame\n  // submission), do something like dropping the draw command that wanted to\n  // open the frame.",
+          "after": "  // Never recycle a frame's allocations while the GPU is still using them.\n  if (is_opening_frame &&\n      submission_completed_ < closed_frame_submissions_[frame_current_ % kQueueFrames]) {\n    return false;\n  }"
+        }
+      ]
+    },
+    {
+      "path": "include/rex/graphics/d3d12/command_processor.h",
+      "replacements": [
+        {
+          "before": "    return submission_completed_ + 1 >= submission_current_;",
+          "after": "    return !submission_open_ && !queue_operations_done_since_submission_signal_ &&\n           submission_completed_ + 1 >= submission_current_;"
+        }
+      ]
+    }
+  ]
+}

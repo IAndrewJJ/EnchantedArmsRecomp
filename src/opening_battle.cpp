@@ -21,7 +21,7 @@ REX_HOOK_RAW(sub_82199188) {
   // Bounded context records let a failed campaign retest identify a mismatched
   // encounter/party layout without requiring the player to enable diagnostics.
   static thread_local unsigned attack_count = 0;
-  const unsigned sequence = ctx.r7.s32 != 1 && attack_count < 48 ? ++attack_count : 0;
+  const unsigned sequence = ctx.r7.s32 != 1 ? ++attack_count : 0;
   if (sequence) {
     REXLOG_INFO("EA attack begin: sequence={}, caller={:08X}", sequence, ctx.lr);
   }
@@ -31,12 +31,11 @@ REX_HOOK_RAW(sub_82199188) {
         ea::opening_battle::Field(memory, config, 120, encounter) &&
         ea::opening_battle::Field(memory, config, 168, system)) {
       static thread_local uint64_t previous = ~uint64_t(0);
-      static thread_local unsigned records = 0;
       const uint64_t current = (uint64_t(encounter) << 32) | system;
-      if (current != previous && records < 32) {
+      if (current != previous) {
         REXLOG_INFO("EA battle context: encounter={}, system={}", encounter, system);
         previous = current;
-        ++records;
+        rex::FlushLogging();
       }
       if (encounter == ea::opening_battle::kEncounter && system == ea::opening_battle::kSystem) {
         static thread_local unsigned attacks = 0;
@@ -58,7 +57,6 @@ REX_HOOK_RAW(sub_82199188) {
   __imp__sub_82199188(ctx, base);
   if (sequence) {
     REXLOG_INFO("EA attack resolved: sequence={}", sequence);
-    rex::FlushLogging();
   }
   ea::FinishCheatAttack(cheat);
   if (protection && ea::opening_battle::Finish(memory, *protection)) {

@@ -1,0 +1,34 @@
+{
+  "sdk_commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+  "files": [
+    {
+      "path": "src/graphics/d3d12/pipeline_cache.cpp",
+      "replacements": [
+        {
+          "before": "  if (!pipeline_stored_descriptions.empty()) {",
+          "after": "  if (!pipeline_stored_descriptions.empty()) {\n    // Leave headroom for new areas without rehashing during play.\n    pipelines_.reserve(pipelines_.size() + pipeline_stored_descriptions.size() + 256);"
+        },
+        {
+          "before": "    while (creation_threads_.size() < creation_thread_original_count) {",
+          "after": "    while (blocking && REXCVAR_GET(d3d12_pipeline_creation_threads) < 0 &&\n           creation_threads_.size() < creation_thread_needed_count) {"
+        },
+        {
+          "before": "      if (!shader && !write_pipeline) {",
+          "after": "      if (!shader && !write_pipeline && !flush_shaders && !flush_pipelines) {"
+        },
+        {
+          "before": "      if (storage_write_thread_shutdown_) {",
+          "after": "      if (storage_write_thread_shutdown_ && storage_write_shader_queue_.empty() &&\n          storage_write_pipeline_queue_.empty()) {"
+        },
+        {
+          "before": "          shader_storage_file_flush_needed_ = true;\n          {\n            std::lock_guard<std::mutex> storage_lock(storage_write_request_lock_);\n            storage_write_shader_queue_.push_back(&translation->shader());\n          }\n          storage_write_request_cond_.notify_all();",
+          "after": "          {\n            std::lock_guard<std::mutex> storage_lock(storage_write_request_lock_);\n            storage_write_flush_shaders_ = true;\n            storage_write_shader_queue_.push_back(&translation->shader());\n          }\n          storage_write_request_cond_.notify_one();"
+        },
+        {
+          "before": "  if (!creation_threads_.empty()) {\n    CreateQueuedPipelinesOnProcessorThread();",
+          "after": "  if (!creation_threads_.empty()) {\n    // Avoid a second lock on warm submissions without skipping in-flight work.\n    {\n      std::lock_guard<std::mutex> lock(creation_request_lock_);\n      if (creation_queue_.empty() && !creation_threads_busy_) return;\n    }\n    CreateQueuedPipelinesOnProcessorThread();"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "path": "src/ui/imgui_drawer.cpp",
+      "replacements": [
+        {
+          "before": "#include <cfloat>",
+          "after": "#include <algorithm>\n#include <cfloat>"
+        },
+        {
+          "before": "#include <imgui.h>",
+          "after": "#include <imgui.h>\n#if REX_PLATFORM_WIN32\n#include <windows.h>\n#endif"
+        },
+        {
+          "before": "    if (presenter_) {\n      presenter_->RequestUIPaintFromUIThread();\n    }",
+          "after": "    if (presenter_) {\n#if REX_PLATFORM_WIN32\n      // RefreshGuestOutput already schedules each new game frame. Only skip\n      // self-scheduling when every dialog is a passive game overlay.\n      using Passive = bool (*)(const void*);\n      static const auto passive = reinterpret_cast<Passive>(\n          GetProcAddress(GetModuleHandleW(nullptr), \"EAFrameDrivenDialog\"));\n      if (passive && std::all_of(dialogs_.begin(), dialogs_.end(), passive)) return;\n#endif\n      presenter_->RequestUIPaintFromUIThread();\n    }"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "sdk_commit": "f5337cdc947ff6d4c4196737e2c807a48f2a1fc2",
+  "files": [
+    {
+      "path": "src/graphics/shared_memory.cpp",
+      "replacements": [
+        {
+          "before": "#include <rex/graphics/shared_memory.h>",
+          "after": "#include <rex/graphics/shared_memory.h>\n#include <span>"
+        },
+        {
+          "before": "  std::vector<std::pair<uint32_t, uint32_t>> merged_ranges;\n  merged_ranges.reserve(count);",
+          "after": "  // Single vertex/index requests and small texture batches need no heap allocation.\n  using Range = std::pair<uint32_t, uint32_t>;\n  Range local[8];\n  std::vector<Range> large;\n  if (count > 8) large.resize(count);\n  std::span<Range> merged_ranges(count > 8 ? large.data() : local, count);\n  size_t valid_count = 0;"
+        },
+        {
+          "before": "    merged_ranges.emplace_back(start, length);\n  }",
+          "after": "    merged_ranges[valid_count++] = {start, length};\n  }\n  merged_ranges = merged_ranges.first(valid_count);"
+        },
+        {
+          "before": "  merged_ranges.resize(merged_write + 1);",
+          "after": "  merged_ranges = merged_ranges.first(merged_write + 1);"
+        }
+      ]
+    },
+    {
+      "path": "src/graphics/pipeline/texture/cache.cpp",
+      "replacements": [
+        {
+          "before": "  if (texture_became_outdated_.exchange(false, std::memory_order_acquire)) {",
+          "after": "  if (texture_became_outdated_.load(std::memory_order_acquire) &&\n      texture_became_outdated_.exchange(false, std::memory_order_acquire)) {"
+        }
+      ]
+    },
+    {
+      "path": "src/graphics/command_processor.cpp",
+      "replacements": [
+        {
+          "before": "  uint32_t write_one_reg = (packet >> 15) & 0x1;",
+          "after": "  uint32_t write_one_reg = (packet >> 15) & 0x1;\n  // Reuse the backend's endian-aware range upload for sequential constants.\n  // Repeated writes and side-effect registers must stay ordered.\n  if (!write_one_reg && count >= 4 && base_index >= 0x4000 &&\n      base_index + count <= 0x4928) {\n    WriteRegisterRangeFromRing(reader, base_index, count);\n    return true;\n  }"
+        },
+        {
+          "before": "  if (!regs.GetRegisterInfo(index)) {",
+          "after": "  // Known shader constants need no debug name lookup.\n  if (!(index >= XE_GPU_REG_SHADER_CONSTANT_000_X &&\n        index <= XE_GPU_REG_SHADER_CONSTANT_511_W) && !regs.GetRegisterInfo(index)) {"
+        }
+      ]
+    }
+  ]
+}

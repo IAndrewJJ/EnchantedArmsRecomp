@@ -44,10 +44,10 @@ namespace EnchantedArmsPC
                                                            "rstick_down",
                                                            "rstick_left",
                                                            "rstick_right" };
-        public static readonly string[] DefaultKeys = { "Space,Semicolon",
-                                                        "Backspace,Quote",
-                                                        "L",
-                                                        "P",
+        public static readonly string[] DefaultKeys = { "LMB,Space,Semicolon",
+                                                        "E,Backspace,Quote",
+                                                        "X2,L",
+                                                        "X1,MMB,P",
                                                         "Return,X",
                                                         "Tab,Z",
                                                         "1",
@@ -59,7 +59,7 @@ namespace EnchantedArmsPC
                                                         "Shift+Left",
                                                         "Shift+Right",
                                                         "Q,I",
-                                                        "E,O",
+                                                        "O",
                                                         "W",
                                                         "S",
                                                         "A",
@@ -72,12 +72,12 @@ namespace EnchantedArmsPC
         public int[] PadButtons = Enumerable.Range(0, 14).ToArray();
         public int LeftDeadzone = 0, RightDeadzone = 0, CameraResponse = 100,
                    MouseSensitivity = 100;
-        public bool InvertCameraY = false, MouseCamera = false, SwapTriggers = false;
+        public bool InvertCameraY = false, MouseCamera = true, SwapTriggers = false;
         static readonly HashSet<string> NamedKeys = new HashSet<string>(
             ("Backtick Minus Plus Comma Period Semicolon Slash Backslash LBracket RBracket Quote " +
              "Escape Return Space Tab Backspace Delete Insert Home End PageUp PageDown Left " +
              "Right Up Down NumpadEnter NumpadPlus NumpadMinus NumpadStar NumpadSlash " +
-             "PrintScreen Pause CapsLock NumLock ScrollLock LMB RMB MMB")
+             "PrintScreen Pause CapsLock NumLock ScrollLock LMB RMB MMB X1 X2")
                 .Split(' '));
         public static bool ValidBinding(string binding)
         {
@@ -94,7 +94,7 @@ namespace EnchantedArmsPC
                     if (!new[] { "Shift", "Ctrl", "Control", "Alt" }.Contains(parts[i]))
                         return false;
                 string key = parts[parts.Length - 1];
-                if (key == "F2" || key == "F6" || key == "F8")
+                if (key == "F2" || key == "F6" || key == "F7" || key == "F8")
                     return false;
                 if (!NamedKeys.Contains(key) &&
                     !Regex.IsMatch(key, @"^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Numpad[0-9])$"))
@@ -106,6 +106,20 @@ namespace EnchantedArmsPC
         {
             if (Keys == null || Keys.Length != DefaultKeys.Length)
                 Keys = (string[])DefaultKeys.Clone();
+            if (Keys[0] == "Space,Semicolon")
+            {
+                var old = (string[])DefaultKeys.Clone();
+                old[0] = "Space,Semicolon";
+                old[1] = "Backspace,Quote";
+                old[2] = "L";
+                old[3] = "P";
+                old[15] = "E,O";
+                if (Keys.SequenceEqual(old))
+                {
+                    Keys = (string[])DefaultKeys.Clone();
+                    MouseCamera = true;
+                }
+            }
             for (int i = 0; i < Keys.Length; i++)
                 if (!ValidBinding(Keys[i]))
                     Keys[i] = DefaultKeys[i];
@@ -117,6 +131,7 @@ namespace EnchantedArmsPC
             CameraResponse = Math.Max(25, Math.Min(200, CameraResponse));
             MouseSensitivity = Math.Max(1, Math.Min(1000, MouseSensitivity));
         }
+        public int SprintKey = 0;
         internal bool CustomNativeControls
         {
             get {
@@ -130,6 +145,8 @@ namespace EnchantedArmsPC
         {
             NormalizeControls();
             var result = new List<string>();
+            var masks = Enumerable.Repeat('A', 14).ToArray();
+            string[] buttons = { "LMB", "RMB", "MMB", "X1", "X2" };
             for (int action = 0; action < Keys.Length; action++)
             {
                 // Native remapping runs after keyboard/pad merging. Route keyboard
@@ -137,9 +154,20 @@ namespace EnchantedArmsPC
                 int source = currentNative && action < 14 ? PadButtons[action] : action;
                 if (currentNative && SwapTriggers && action >= 14 && action <= 15)
                     source = 29 - action;
-                result.Add("--keybind_" + ControlFlags[source] + "=" + Keys[action]);
+                var keyboard = new List<string>();
+                foreach (string token in Keys[action].Split(','))
+                {
+                    int b = Array.IndexOf(buttons, token);
+                    if (currentNative && action < 14 && b >= 0)
+                        masks[action] = (char)('A' + ((masks[action] - 'A') | (1 << b)));
+                    else if (b < 3)
+                        keyboard.Add(token);
+                }
+                result.Add("--keybind_" + ControlFlags[source] + "=" + String.Join(",", keyboard));
             }
-            result.Add(MouseCamera ? "--mnk_mouse" : "--no-mnk_mouse");
+            if (currentNative)
+                result.Add("--ea_pointer=" + new string(masks));
+            result.Add(MouseCamera && currentNative ? "--mnk_mouse" : "--no-mnk_mouse");
             result.Add("--mnk_sensitivity=" +
                        (MouseSensitivity / 100.0).ToString("0.##", CultureInfo.InvariantCulture));
             if (currentNative)
@@ -165,7 +193,7 @@ namespace EnchantedArmsPC
         readonly NumericUpDown left = Number(0, 40), right = Number(0, 40),
                                response = Number(25, 200), mouseSpeed = Number(1, 1000);
         readonly CheckBox invert = Check("Invert camera Y"),
-                          mouse = Check("Mouse camera · F2 releases/captures mouse"),
+                          mouse = Check("Drag with either mouse button to rotate the camera"),
                           swap = Check("Swap controller triggers");
         bool changing;
         static CheckBox Check(string text)
@@ -177,6 +205,7 @@ namespace EnchantedArmsPC
             return new NumericUpDown { Minimum = min, Maximum = max, Width = 90,
                                        BackColor = Theme.Panel, ForeColor = Theme.Text };
         }
+        readonly ComboBox sprint = Theme.Choice(165, new[] { "Shift", "V", "C" });
         public ControlsPage()
         {
             AutoSize = true;
@@ -199,13 +228,22 @@ namespace EnchantedArmsPC
                 if (b != null)
                     grid.Controls.Add(b, 2, n);
             };
-            row("Button", Theme.Label("Keyboard", 165), Theme.Label("Controller", 150));
+            row("Button", Theme.Label("Keyboard / mouse", 165), Theme.Label("Controller", 150));
             for (int i = 0; i < keys.Length; i++)
             {
                 int index = i;
                 keys[i] =
                     new TextBox { Width = 165, BackColor = Theme.Panel, ForeColor = Theme.Text,
                                   ReadOnly = true, BorderStyle = BorderStyle.FixedSingle };
+                keys[i].MouseDown += (s, e) =>
+                {
+                    if (index >= 14) return;
+                    if (e.Button == MouseButtons.XButton1) keys[index].Text = "X1";
+                    if (e.Button == MouseButtons.XButton2) keys[index].Text = "X2";
+                    if (e.Button == MouseButtons.Middle) keys[index].Text = "MMB";
+                    if (e.Button == MouseButtons.Left && ModifierKeys == System.Windows.Forms.Keys.Control)
+                        keys[index].Text = "LMB";
+                };
                 keys[i].PreviewKeyDown += (s, e) => e.IsInputKey = true;
                 keys[i].KeyDown += (s, e) =>
                 {
@@ -242,6 +280,7 @@ namespace EnchantedArmsPC
                 }
                 row(Preferences.ControlNames[i], keys[i], i < 14 ? pads[i] : null);
             }
+            row("Sprint (hold)", sprint, null);
             row("Left dead zone %", left, null);
             row("Right dead zone %", right, null);
             row("Camera response %", response, null);
@@ -254,9 +293,9 @@ namespace EnchantedArmsPC
             }
             int info = grid.RowCount++;
             var help = Theme.Label(
-                "Click a keyboard field and press a key combination. Delete clears it. F2/F6/F8 " +
-                    "stay reserved. Controller remaps swap assignments automatically. Camera " +
-                    "response changes stick input within the game's limits.",
+                "Select a field and press a key. Ctrl+click binds left click. Press a side or middle " +
+                "button over a field to bind it. X1 is Back, X2 is Forward. Delete clears. " +
+                "Hover to highlight a menu row. Click to select or scroll to navigate.",
                 465);
             grid.Controls.Add(help, 0, info);
             grid.SetColumnSpan(help, 3);
@@ -320,6 +359,7 @@ namespace EnchantedArmsPC
             for (int i = 0; i < 14; i++)
                 pads[i].SelectedIndex = p.PadButtons[i];
             changing = false;
+            sprint.SelectedIndex = Math.Max(0, Math.Min(2,p.SprintKey));
             left.Value = p.LeftDeadzone;
             right.Value = p.RightDeadzone;
             response.Value = p.CameraResponse;
@@ -332,6 +372,7 @@ namespace EnchantedArmsPC
         {
             p.Keys = keys.Select(c => c.Text).ToArray();
             p.PadButtons = pads.Select(c => c.SelectedIndex).ToArray();
+            p.SprintKey = sprint.SelectedIndex;
             p.LeftDeadzone = (int)left.Value;
             p.RightDeadzone = (int)right.Value;
             p.CameraResponse = (int)response.Value;

@@ -1,4 +1,5 @@
 // Windows-only, revision-specific gameplay options. All defaults preserve the game.
+#include "checkpoints.h"
 #include "cheats.h"
 
 #include <rex/cvar.h>
@@ -66,7 +67,7 @@ void TraceBattle(ea::GuestMemory& memory, const ea::cheats::Options& options) {
 }  // namespace
 namespace ea {
 void RefreshCheats() {
-  const auto options = Options();
+  static const auto options = Options();
   if (!options.Passive()) return;
   auto memory = Memory();
   cheats::Refresh(memory, options);
@@ -113,7 +114,10 @@ REX_HOOK_RAW(sub_822471C8) {
       ctx.r4.s64 = ea::cheats::Reward(ctx.r4.s32, REXCVAR_GET(ea_cheat_money_multiplier), current,
                                       ea::cheats::kMoneyCap);
   }
+  // Only the battle results payout, never purchases or scripted TB grants.
+  const bool victory = ctx.lr == 0x8217511C;
   __imp__sub_822471C8(ctx, base);
+  if (victory) ea::checkpoints::pendingVictory = true;
 }
 REX_HOOK_RAW(sub_82247198) {
   if (REXCVAR_GET(ea_cheat_money)) {

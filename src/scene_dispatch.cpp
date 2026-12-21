@@ -1,6 +1,40 @@
 #include "generated/default/enchantedarmsrecomp_init.h"
 #include <rex/hook.h>
 #include <bit>
+#include <cstring>
+
+#if defined(_WIN32)
+namespace {
+// Only regular virtual RAM. Keep physical aliases, guarded device ranges,
+// small operations and overlapping copies on the guest implementation.
+constexpr bool BulkRam(uint32_t address, uint32_t size) {
+  return size >= 256 && address >= 0x10000 && address < 0x80000000u &&
+         size <= 0x80000000u - address;
+}
+static_assert(BulkRam(0x40000000, 4096) && !BulkRam(0x7ffffff0, 4096) &&
+              !BulkRam(0xa0000000, 4096) && !BulkRam(0x10000, 0xffffffff));
+}  // namespace
+
+REX_HOOK_RAW(sub_826120B0) {
+  const auto dst = ctx.r3.u32, src = ctx.r4.u32, size = ctx.r5.u32;
+  if (BulkRam(dst, size) && BulkRam(src, size) &&
+      (dst + size <= src || src + size <= dst)) {
+    REX_STORE_U64(ctx.r1.u32 - 8, ctx.r3.u64);
+    std::memcpy(REX_RAW_ADDR(dst), REX_RAW_ADDR(src), size);
+    return;
+  }
+  __imp__sub_826120B0(ctx, base);
+}
+
+REX_HOOK_RAW(sub_82612580) {
+  const auto dst = ctx.r3.u32, size = ctx.r5.u32;
+  if (BulkRam(dst, size)) {
+    std::memset(REX_RAW_ADDR(dst), ctx.r4.u32 & 255, size);
+    return;
+  }
+  __imp__sub_82612580(ctx, base);
+}
+#endif
 
 // Exact translation of 0x821867B8..0x821867D4. ReXGlue 0.10.0 recognizes
 // the function-pointer table as a switch but emits case 0 against the loaded
@@ -32,4 +66,36 @@ REX_HOOK_RAW(sub_820EEF00) {
               ctx.r5.s32, ctx.r6.s32, ctx.r7.s32, ctx.lr);
   rex::FlushLogging();
   __imp__sub_820EEF00(ctx, base);
+}
+
+// A special attack can reach the delayed battle callback after its target
+// was cleared. 8218DAB8 dereferences it unconditionally. Consume the stale
+// request just as the normal epilogue at 8218DCA4 does, without decrementing
+// a missing owner's counter or spawning effects with an invalid target.
+REX_HOOK_RAW(sub_8218DA88) {
+  const uint32_t action = ctx.r3.u32;
+  const uint32_t target = REX_LOAD_U32(action + 0x3ecc);
+  if (!target || !REX_LOAD_U32(target + 0x124)) {
+    REX_STORE_U32(action + 0x3ecc, 0);
+    REX_STORE_U32(action + 0x3ed0, 0);
+    static thread_local unsigned logged = 0;
+    if (logged++ < 8)
+      REXLOG_WARN("EA skipped expired battle callback: target_missing={}, caller={:08X}",
+                  !target, ctx.lr);
+    return;
+  }
+  __imp__sub_8218DA88(ctx, base);
+}
+
+// Only the character-variant loader uses this hook. Its two inputs are exact
+// integer conversions. Leave every multi-palette shader coordinate untouched.
+void EACharacterPalette(PPCRegister& index, PPCRegister& divisor) {
+  if (index.f64 == 0.0 && divisor.f64 == 0.0) {
+    divisor.f64 = 1.0;
+    static thread_local bool reported = false;
+    if (!reported) {
+      reported = true;
+      REXLOG_INFO("EA character palette: normalized single-entry variant");
+    }
+  }
 }

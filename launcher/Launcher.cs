@@ -18,6 +18,13 @@ namespace EnchantedArmsPC
         internal static readonly string Root =
             AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         internal static readonly string Local = Path.Combine(Root, ".local");
+        internal static readonly bool GolemTest = File.Exists(Path.Combine(Local, "golem-test.txt"));
+        internal static readonly bool BattleTrials = GolemTest &&
+            File.ReadAllText(Path.Combine(Local, "golem-test.txt")).Trim() == "Battle trials";
+        internal static readonly bool GolemCampaign = GolemTest &&
+            File.ReadAllText(Path.Combine(Local, "golem-test.txt")).Trim() == "Campaign";
+        internal static readonly bool GolemReload = GolemTest &&
+            File.ReadAllText(Path.Combine(Local, "golem-test.txt")).Trim() == "Cafeteria reload";
         internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         internal static System.Threading.EventWaitHandle PlayRequest;
         internal static System.Threading.EventWaitHandle ActivateRequest;
@@ -102,6 +109,9 @@ namespace EnchantedArmsPC
                 string diagnostics = CurrentNativeDirectory;
                 if (File.Exists(Path.Combine(diagnostics, "enchantedarmsrecomp.exe")))
                     return diagnostics;
+                string portable = Path.Combine(Root, "bin", "graphics-0.3.8");
+                if (File.Exists(Path.Combine(portable, "enchantedarmsrecomp.exe")))
+                    return portable;
                 string cheats = Path.Combine(Root, "bin", "graphics-0.3.7");
                 if (File.Exists(Path.Combine(cheats, "enchantedarmsrecomp.exe")))
                     return cheats;
@@ -151,7 +161,7 @@ namespace EnchantedArmsPC
                                          Path.GetFullPath(CurrentNativeDirectory),
                                          StringComparison.OrdinalIgnoreCase);
             return new[] { "--game_data_root=" + (gameRoot ?? Path.Combine(Local, "game")),
-                           "--user_data_root=" + SaveStorage.Selected(Root, p),
+                           "--user_data_root=" + SaveStorage.SessionFolder(Root, p),
                            "--cache_root=" + Path.Combine(Local, "runtime", "cache"),
                            "--log_file=" + log,
                            "--log_level=info",
@@ -162,20 +172,31 @@ namespace EnchantedArmsPC
                 .Concat(p.RendererArguments())
                 .Concat(p.ControlArguments(current))
                 .Concat(p.CheatArguments(current))
-                .Concat(current ? new[] { p.FrameTimeGraph ? "--ea_frame_graph"
+                .Concat(current ? new[] { "--ea_sprint_key=" + Math.Max(0, Math.Min(2, p.SprintKey)), p.AutoDialogue ? "--ea_auto_dialogue" : "--no-ea_auto_dialogue",
+                                             p.FrameTimeGraph ? "--ea_frame_graph"
                                                            : "--no-ea_frame_graph" }
                                 : new string[0])
                 .ToArray();
         }
+        internal static string ShortcutName(string root)
+        {
+            if (File.Exists(Path.Combine(root, ".local", "golem-test.txt")))
+                return File.ReadAllText(Path.Combine(root, ".local", "golem-test.txt")).Trim() == "Battle trials"
+                    ? (new DirectoryInfo(root).Name.EndsWith(" 2", StringComparison.Ordinal) ? "EnchantedArmsPC - Battle Trials 2.lnk" : "EnchantedArmsPC - Battle Trials.lnk")
+                    : File.ReadAllText(Path.Combine(root, ".local", "golem-test.txt")).Trim() == "Campaign"
+                    ? "EnchantedArmsPC - Golem Campaign.lnk" : "EnchantedArmsPC - Golem Test.lnk";
+            return "EnchantedArmsPC.lnk";
+        }
         internal static void Shortcut(string directory, string installation = null)
         {
             string root = installation ?? Root;
+            string linkName = ShortcutName(root);
             Directory.CreateDirectory(directory);
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
             object shell = Activator.CreateInstance(shellType);
             object shortcut = shellType.InvokeMember(
                 "CreateShortcut", BindingFlags.InvokeMethod, null, shell,
-                new object[] { Path.Combine(directory, "EnchantedArmsPC.lnk") });
+                new object[] { Path.Combine(directory, linkName) });
             try
             {
                 Type type = shortcut.GetType();
@@ -187,7 +208,7 @@ namespace EnchantedArmsPC
                 set("Description", "Open the EnchantedArmsPC launcher");
                 set("IconLocation", Path.Combine(root, "EnchantedArmsLauncher.exe") + ",0");
                 type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
-                SHChangeNotify(0x2000, 0x0005, Path.Combine(directory, "EnchantedArmsPC.lnk"),
+                SHChangeNotify(0x2000, 0x0005, Path.Combine(directory, linkName),
                                IntPtr.Zero);
             }
             finally
@@ -199,6 +220,8 @@ namespace EnchantedArmsPC
         [STAThread]
         static int Main(string[] args)
         {
+            if (args.Length == 3 && (args[0] == "--watch-session" || args[0] == "--watch-dual"))
+                return SessionMonitor.Watch(args[1], args[2], args[0] == "--watch-dual");
             if (args.Length == 2 && args[0] == "--uninstall-helper")
                 return Uninstall.RunHelper(args[1]);
             if (args.Length == 2 && args[0] == "--uninstall-preview")

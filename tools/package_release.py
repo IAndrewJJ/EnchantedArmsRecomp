@@ -12,13 +12,13 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ["README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "CONTRIBUTING.md", "CHANGELOG.md",
+FILES = ["launcher/branding/FlameCrystal.png", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "CONTRIBUTING.md", "CHANGELOG.md",
          ".gitignore", ".gitattributes", ".editorconfig", ".clang-format", "release.json", "CMakeLists.txt",
          "CMakePresets.json", "enchantedarmsrecomp_manifest.toml", "toolchain.lock.json",
          "generated/rexglue.cmake", "renderer/README.md", "bootstrap/README.md", "docs/images/launcher.png",
          "docs/images/london-city.png", "docs/images/load-menu.png", "docs/images/character-menu.png",
          "launcher/branding/EnchantedArmsPC.png", "launcher/branding/EnchantedArmsPC.ico"]
-BINARY_ARTWORK = {"docs/images/launcher.png", "docs/images/london-city.png", "docs/images/load-menu.png", "docs/images/character-menu.png", "launcher/branding/EnchantedArmsPC.png", "launcher/branding/EnchantedArmsPC.ico"}
+BINARY_ARTWORK = {"launcher/branding/FlameCrystal.png", "docs/images/launcher.png", "docs/images/london-city.png", "docs/images/load-menu.png", "docs/images/character-menu.png", "launcher/branding/EnchantedArmsPC.png", "launcher/branding/EnchantedArmsPC.ico"}
 DIRECTORIES = ["src", "config", "launcher", "scripts", "tools", "docs", "licenses", "data", ".github", "renderer/patches"]
 ALLOWED_SUFFIXES = {".md", ".txt", ".cpp", ".h", ".cs", ".manifest", ".ps1", ".py", ".toml", ".json", ".yml", ".yaml", ".cmake"}
 

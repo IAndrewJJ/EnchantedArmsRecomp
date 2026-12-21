@@ -1,5 +1,14 @@
 # Changelog
 
+## Windows 0.9 preview
+
+- **Dual Disc campaign** — Recruit 30 extra golems through battles, shops, chests and story rewards. Watch two additional scenes, or add just the scenes to your original campaign.
+- **Golem encyclopedia** — Discover entries as you play. Check stats and skills, rotate models and zoom in for a closer look.
+- **PC controls** — Click through menus, move characters on the battle grid and target enemies with the mouse. Hold Shift to sprint or use a controller.
+- **Faster battles** — Cycle through 1×, 2× and 4× action playback with Y. Press F7 for automatic dialogue with longer pauses on longer lines.
+- **Save protection** — Continue from a rolling post-battle checkpoint. The launcher backs up manual saves and can repair a blank slot header when a backup matches your progress.
+- **Graphics** — Choose 30 or 60 FPS, higher resolutions, FSR upscaling, sharpening and texture filtering. This preview also improves lighting and frame pacing.
+
 ## 0.5.9 — Portable builds and gameplay troubleshooting
 
 - Rebuild after a Windows drive letter or folder change. Keep the ISO inside the game folder to move it with the launcher.

@@ -215,7 +215,7 @@ namespace EnchantedArmsPC
                       "External data was changed");
                 string shortcuts = Path.Combine(parent, "shortcuts");
                 Program.Shortcut(shortcuts);
-                string shortcut = Path.Combine(shortcuts, "EnchantedArmsPC.lnk");
+                string shortcut = Path.Combine(shortcuts, Program.ShortcutName(Program.Root));
                 Check(Uninstall.ShortcutTargets(
                           shortcut, Path.Combine(Program.Root, "EnchantedArmsLauncher.exe")),
                       "Own shortcut not recognized");

@@ -23,6 +23,14 @@ class FramePacer {
   }
   FramePacer(const FramePacer&) = delete;
   FramePacer& operator=(const FramePacer&) = delete;
+  // Keep small scheduler errors on the original clock, but never pay back
+  // a slow render with a very short frame (or a burst after a timer oversleep).
+  static Clock::time_point NextDeadline(Clock::time_point target, Clock::time_point actual,
+                                        Clock::duration period) {
+    const auto tolerance = std::chrono::microseconds(750);
+    if (actual > target + tolerance) target = actual;
+    return target + period;
+  }
   void Wait(int fps) {
     if (fps <= 0) { fps_ = 0; return; }
     const auto now = Clock::now();
@@ -44,9 +52,8 @@ class FramePacer {
 #endif
       { std::this_thread::sleep_until(deadline_); }
     }
-    // Retain an absolute cadence so scheduler jitter does not accumulate into
-    // a progressively lower frame rate. A whole missed interval resets above.
-    deadline_ += period;
+    const auto actual = now < deadline_ ? Clock::now() : now;
+    deadline_ = NextDeadline(deadline_, actual, period);
   }
  private:
   int fps_ = 0;

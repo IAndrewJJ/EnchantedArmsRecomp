@@ -214,7 +214,7 @@ namespace EnchantedArmsPC
             {
                 string desktop =
                     Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                string link = Path.Combine(desktop, "EnchantedArmsPC.lnk");
+                string link = Path.Combine(desktop, Program.ShortcutName(Program.Root));
                 if (File.Exists(link) &&
                     Uninstall.ShortcutTargets(
                         link, Path.Combine(Program.Root, "EnchantedArmsLauncher.exe")))

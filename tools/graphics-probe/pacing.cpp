@@ -2,6 +2,15 @@
 #include <iostream>
 
 int main() {
+  using namespace std::chrono_literals;
+  const ea::FramePacer::Clock::time_point target{};
+  for (auto period : {16666666ns, 33333333ns}) {
+    for (auto late : {0us, 350us, 750us, 1200us, 13000us, 90000us}) {
+      auto actual = target + late;
+      auto next = ea::FramePacer::NextDeadline(target, actual, period);
+      if (next != (late <= 750us ? target : actual) + period) return 4;
+    }
+  }
   ea::FramePacer pacer;
   for (int fps : {30,60,90,120,144,165,180,240,360}) {
     pacer.Wait(0);

@@ -22,3 +22,7 @@ The launcher downloads portable build dependencies with pinned digests in `toolc
 - Microsoft C/C++ runtime headers/libraries and Windows SDK: Microsoft license terms included with those packages. They are downloaded for local compilation; these packages are not bundled in this release.
 
 Enchanted Arms and its game content belong to their respective rights holders. This is an unofficial fan project. The public kit includes no ISO, XEX, game assets, translated game source, saves, or compiled game executable. Players supply their own supported Xbox 360 ISO and generate the native build locally.
+
+## Optional video conversion
+
+Dual Disc downloads [imageio-ffmpeg 0.6.0](https://pypi.org/project/imageio-ffmpeg/0.6.0/) separately. Its Windows wheel supplies [FFmpeg](https://ffmpeg.org/legal.html), which is not bundled with this kit.

@@ -13,7 +13,8 @@ namespace EnchantedArmsPC
         Controls,
         Textures,
         Cheats,
-        Updates
+        Updates,
+        Content
     }
 
     sealed class SettingsWindow : Form
@@ -39,6 +40,7 @@ namespace EnchantedArmsPC
         readonly CheckBox dither = Check("Reduce gradient banding");
         readonly CheckBox aspect = Check("Preserve aspect ratio");
         readonly CheckBox msaa = Check("Keep the game's native antialiasing");
+        readonly CheckBox autoDialogue = Check("Auto-advance dialogue (F7)");
         readonly CheckBox frameGraph = Check("Show frame-time graph with the F6 counter");
         readonly TextBox isoPath =
             new TextBox { ReadOnly = true, Width = 335, BackColor = Theme.Panel,
@@ -63,6 +65,7 @@ namespace EnchantedArmsPC
         readonly ControlsPage controlsPage = new ControlsPage();
         readonly CheatsPage cheatsPage = new CheatsPage();
         readonly TexturePacksPage texturePage;
+        readonly ContentPage contentPage;
         bool loading;
         internal SettingsPage SelectedPage { get; private set; }
         static ComboBox Choice(params string[] values)
@@ -181,6 +184,8 @@ namespace EnchantedArmsPC
             pages[(int)SettingsPage.Controls].Controls.Add(controlsPage);
             pages[(int)SettingsPage.Textures].Controls.Add(texturePage);
             pages[(int)SettingsPage.Cheats].Controls.Add(cheatsPage);
+            contentPage = new ContentPage(Settings, () => isoPath.Text, ready, running);
+            pages[(int)SettingsPage.Content].Controls.Add(contentPage);
             var updates = new UpdatesPage(running);
             pages[(int)SettingsPage.Updates].Controls.Add(updates);
             updates.InstallRequested += (stage, rollback) =>
@@ -215,6 +220,7 @@ namespace EnchantedArmsPC
             Full(screen, aspect);
             Full(screen, dither);
             Full(screen, frameGraph);
+            Full(screen, autoDialogue);
             var timing = Theme.Label("At 60 FPS, press Shift+F6 to switch to 30 FPS " +
                                          "and back during play.",
                                      530);
@@ -369,6 +375,15 @@ namespace EnchantedArmsPC
             cancel.DialogResult = DialogResult.Cancel;
             footer.Controls.Add(apply);
             footer.Controls.Add(cancel);
+            contentPage.BusyChanged += busy =>
+            {
+                nav.Enabled = apply.Enabled = cancel.Enabled = !busy;
+            };
+            FormClosing += (s, e) =>
+            {
+                if (contentPage.Importing && e.CloseReason == CloseReason.UserClosing)
+                    e.Cancel = true;
+            };
             AcceptButton = apply;
             CancelButton = cancel;
             apply.Click += (s, e) =>
@@ -392,6 +407,11 @@ namespace EnchantedArmsPC
                         Preferences.WindowSizes[Math.Max(0, size.SelectedIndex)].Width / 1280));
             };
             LoadValues();
+            if (Program.GolemTest)
+            {
+                choose.Enabled = build.Enabled = chooseFolder.Enabled = buildPath.Enabled = false;
+                chooseSaves.Enabled = savePath.Enabled = false;
+            }
             SelectPage(initialTab);
         }
         internal void SelectPage(SettingsPage page)
@@ -428,6 +448,7 @@ namespace EnchantedArmsPC
             aspect.Checked = Settings.KeepAspect;
             msaa.Checked = Settings.NativeMsaa;
             frameGraph.Checked = Settings.FrameTimeGraph;
+            autoDialogue.Checked = Settings.AutoDialogue;
             isoPath.Text = Settings.Iso;
             defaultSaveLocation = String.IsNullOrWhiteSpace(Settings.SaveLocation);
             buildPath.Text = InstallLocation.Selected(Settings);
@@ -453,8 +474,10 @@ namespace EnchantedArmsPC
             Settings.KeepAspect = aspect.Checked;
             Settings.NativeMsaa = msaa.Checked;
             Settings.FrameTimeGraph = frameGraph.Checked;
+            Settings.AutoDialogue = autoDialogue.Checked;
             Settings.TexturePack = texturePage.SelectedToken;
             Settings.Iso = isoPath.Text;
+            contentPage.Save(Settings);
             Settings.BuildLocation =
                 InstallLocation.Same(buildPath.Text, Program.Root) ? "" : buildPath.Text.Trim();
             Settings.SaveLocation = defaultSaveLocation ? "" : savePath.Text;

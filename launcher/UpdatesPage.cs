@@ -20,6 +20,12 @@ namespace EnchantedArmsPC
                                       Padding = new Padding(6, 0, 2, 12) };
             Controls.Add(layout);
             layout.Controls.Add(Theme.Heading("Launcher updates"));
+            if (Program.GolemTest)
+            {
+                layout.Controls.Add(Theme.Label(
+                    "This local preview stays separate from public launcher updates.", 460));
+                return;
+            }
             layout.Controls.Add(Theme.Label("Installed version: " + ReleaseInfo.Version, 460));
             var status = Theme.Label("Get the latest improvements for EnchantedArmsPC.", 460);
             layout.Controls.Add(status);

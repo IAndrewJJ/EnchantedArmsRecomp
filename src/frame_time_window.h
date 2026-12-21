@@ -27,7 +27,8 @@ class FrameTimeWindow {
     s.intervals = count_; s.over_50ms = slow_;
     s.percentile_samples = std::min<uint64_t>(count_, samples_.size());
     s.mean_ms = sum_ / count_; s.max_ms = max_;
-    auto sorted = samples_;
+    std::array<double, 2048> sorted;
+    std::copy_n(samples_.begin(), s.percentile_samples, sorted.begin());
     std::sort(sorted.begin(), sorted.begin() + s.percentile_samples);
     auto percentile = [&](double fraction) {
       return sorted[size_t(std::ceil(fraction * s.percentile_samples)) - 1];

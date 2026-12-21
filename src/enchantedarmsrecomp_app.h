@@ -10,13 +10,21 @@
 #include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/rex_app.h>
 #include <rex/ui/keybinds.h>
+#include <rex/ui/overlay/achievement_notification.h>
 
 #include <cstdlib>
 #include <fstream>
 
+#include "checkpoints.h"
+#include "pc_prompts.h"
 #include "fps_counter.h"
 #include "frame_capture.h"
 #include "input_controls.h"
+#include "menu_pointer.h"
+#include "pointer.h"
+#include "play_options.h"
+REXCVAR_DEFINE_INT32(ea_sprint_key,0,"Enchanted Arms","Hold Shift (0), V (1) or C (2) to sprint");
+REXCVAR_DEFINE_BOOL(ea_auto_dialogue,false,"Enchanted Arms","Automatically advance finished conversation lines");
 #include "timing_correction.h"
 
 REXCVAR_DECLARE(bool, ea_trace_input);
@@ -28,22 +36,238 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
 
+  using Button = rex::ui::MouseEvent::Button;
+  std::unique_ptr<ea::PointerDialog> pointer_;
+  unsigned down_[6]{};
+  bool pending_left = false;
+  int start_x = 0, start_y = 0;
+  ea::pages::Wheel scroll;
+  ea::pages::ScrollHover hover;
+  int physicalX = 0, physicalY = 0;
+  bool havePosition = false;
+  bool Point(const rex::ui::MouseEvent& e, bool click) {
+    const auto frame = ea::GameFrameCount();
+    if (click && frame && frame <= ea::pages::memberUntil && !ea::menuFocus.Dialog(frame) &&
+        !ea::menuFocus.Busy(frame)) {
+      float w = window()->GetActualPhysicalWidth(), h = window()->GetActualPhysicalHeight();
+      float sx = w / 1280, sy = h / 720;
+      if (rex::cvar::Query<bool>("present_letterbox")) sx = sy = std::min(sx, sy);
+      if (sx > 0 && sy > 0)
+        if (auto b = ea::CharacterBumper(int((e.x() - w / 2) / sx + 640),
+                                         int((e.y() - h / 2) / sy + 360))) {
+          ea::menuFocus.Cancel();
+          ea::tapped.fetch_or(b);
+          return true;
+        }
+    }
+    return ea::menuFocus.Queue(
+        ea::GameFrameCount(), e.x(), e.y(), window()->GetActualPhysicalWidth(),
+        window()->GetActualPhysicalHeight(), rex::cvar::Query<bool>("present_letterbox"), click);
+  }
+  Button orbit = Button::kNone;
+  ea::MenuRows Inspect() {
+    rex::ui::RawImage im;
+    auto* gpu = runtime() ? runtime()->graphics_system() : nullptr;
+    if (gpu && gpu->presenter() && gpu->presenter()->CaptureGuestOutput(im))
+      return ea::InspectMenu(im);
+    return {};
+  }
+  void BeginOrbit(Button button) {
+    pending_left = false;
+    orbit = button;
+    ea::motion.Clear();
+    ea::dragging = true;
+    bool relative = window()->SetRelativeMouseMode(true);
+    if (REXCVAR_GET(ea_trace_input)) REXLOG_INFO("EA pointer orbit: button={}, relative={}", unsigned(button), relative);
+  }
+  void EndOrbit() {
+    if (orbit != Button::kNone) window()->SetRelativeMouseMode(false);
+    orbit = Button::kNone;
+    pending_left = false;
+    ea::dragging = false;
+    ea::motion.Clear();
+  }
+  bool InspectBook(rex::ui::MouseEvent& e,int phase){
+    return ea::book::Inspect(ea::GameFrameCount(),phase,e.x(),e.y(),window()->GetActualPhysicalWidth(),window()->GetActualPhysicalHeight());
+  }
+  void OnMouseMove(rex::ui::MouseEvent& e) override {
+    if (!ea::dragging && !pending_left) {
+      if (havePosition && physicalX == e.x() && physicalY == e.y()) return;
+      physicalX = e.x();
+      physicalY = e.y();
+      havePosition = true;
+      if (!hover.Allow(e.x(), e.y(), ea::play::Now(), ea::wheel.load() != 0,
+                       window()->GetActualPhysicalHeight() / 720.f)) return;
+    }
+    if(e.dx()||e.dy()) ea::prompts::Pc(ea::prompts::Mouse);
+    if(InspectBook(e,0)) return;
+    if (pending_left && std::hypot(double(e.x() - start_x), double(e.y() - start_y)) > 5) {
+      BeginOrbit(Button::kLeft);
+    }
+    if (ea::dragging)
+      ea::motion.Add(e.dx(), e.dy());
+    else if (!pending_left && window()->HasFocus() && ea::menuFocus.Active(ea::GameFrameCount()))
+      Point(e, false);
+  }
+  void OnWindowFocusChanged(bool focused) override {
+    ea::play::focused=focused;
+    if (!focused) ea::play::sprint = false;
+    if (!focused) {
+      ea::menuFocus.Cancel();
+      EndOrbit();
+      hover = {};
+      scroll = {};
+      havePosition = false;
+      ea::ReleasePointer();
+      for (auto& b : down_) b = 0;
+    }
+  }
+  std::unique_ptr<rex::ui::AchievementNotificationDialog> CreateAchievementNotificationDialog() override {
+    auto toast = rex::ReXApp::CreateAchievementNotificationDialog();
+    ea::SetAchievementToast(toast.get());
+    return toast;
+  }
+  void OnShutdown() override {
+    ea::SetAchievementToast(nullptr);
+    pointer_.reset();
+    ea::book::SetDrawer(nullptr);
+    ea::ReleasePointer();
+  }
+  void OnMouseDown(rex::ui::MouseEvent& e) override {
+    ea::prompts::Pc(ea::prompts::Mouse);
+    if (!window()->HasFocus()) return;
+    ea::menuFocus.Cancel();
+    hover = {};
+    havePosition = false;
+    ea::wheel = 0;
+    scroll = {};
+    if(e.button()==Button::kLeft&&InspectBook(e,1))return;
+    if ((e.button() == Button::kLeft || e.button() == Button::kRight) && !ea::dragging) {
+      if (ea::menuFocus.Busy(ea::GameFrameCount())) return;
+      if (ea::menuFocus.Dialog(ea::GameFrameCount())) {
+        ea::tapped.fetch_or(e.button() == Button::kRight ? 0x2000 : 0x1000);
+        return;
+      }
+      if (ea::menuFocus.Active(ea::GameFrameCount())) {
+        if (e.button() == Button::kRight) {
+          ea::tapped.fetch_or(0x2000);
+          return;
+        }
+        ea::wheel = 0;
+        if (Point(e, true)) return;
+      }
+      // A confirmed field controller already tells us the click can start a
+      // camera drag. Avoid synchronously reading the entire GPU frame here.
+      const auto frame = ea::GameFrameCount();
+      const bool field = frame && ea::play::fieldInputFrame == frame &&
+                         !ea::menuFocus.Active(frame) && frame > ea::play::battleUntil &&
+                         frame > ea::play::dialogueUntil;
+      auto m = field ? ea::MenuRows{} : Inspect();
+      bool camera = rex::cvar::Query<bool>("mnk_mouse");
+      if (REXCVAR_GET(ea_trace_input)) REXLOG_INFO("EA pointer down: button={}, menu={}, rows={}, current={}, camera={}",
+                  unsigned(e.button()), m.menu, m.count, m.current, camera);
+      if (e.button() == Button::kRight) {
+        if (m.menu) {
+          ea::tapped.fetch_or(0x2000);
+          return;
+        }
+        if (camera) {
+          BeginOrbit(Button::kRight);
+          return;
+        }
+      } else if (m.menu) {
+        float w = window()->GetActualPhysicalWidth(), h = window()->GetActualPhysicalHeight();
+        if (w <= 0 || h <= 0) return;
+        float sx = w / 640, sy = h / 360;
+        if (rex::cvar::Query<bool>("present_letterbox")) sx = sy = std::min(sx, sy);
+        int row = m.hit((e.x() - w / 2) / sx + 320, (e.y() - h / 2) / sy + 180);
+        if (m.count >= 2 && row < 0 && e.x() < w * .55f) return;
+        // Never confirm an unrelated highlighted row on an unsupported list.
+        if (m.count >= 2 && row >= 0 && row != m.current) return;
+      } else if (camera) {
+        pending_left = true;
+        start_x = e.x();
+        start_y = e.y();
+        return;
+      }
+    }
+    unsigned bits = 0;
+    if (!bits) {
+      auto flags = rex::cvar::GetFlagByName("ea_pointer");
+      auto n = static_cast<unsigned>(e.button());
+      for (unsigned i = 0; i < 14 && i < flags.size(); ++i)
+        if (n && ((flags[i] - 'A') & (1u << (n - 1)))) bits |= ea::button_bits[i];
+    }
+    down_[static_cast<unsigned>(e.button())] = bits;
+    ea::held.fetch_or(bits);
+    ea::tapped.fetch_or(bits);
+  }
+  void OnMouseUp(rex::ui::MouseEvent& e) override {
+    if(e.button()==Button::kLeft && InspectBook(e,2))return;
+    if (e.button() == Button::kLeft && pending_left) {
+      pending_left = false;
+      auto flags = rex::cvar::GetFlagByName("ea_pointer");
+      for (unsigned i = 0; i < 14 && i < flags.size(); ++i)
+        if ((flags[i] - 'A') & 1) ea::tapped.fetch_or(ea::button_bits[i]);
+    }
+    if (e.button() == orbit) EndOrbit();
+    down_[static_cast<unsigned>(e.button())] = 0;
+    unsigned bits = 0;
+    for (auto b : down_) bits |= b;
+    ea::held = bits;
+  }
+  void OnMouseWheel(rex::ui::MouseEvent& e) override {
+    ea::prompts::Pc(ea::prompts::Mouse);
+    ea::menuFocus.Cancel();
+    if (!window()->HasFocus() || ea::dragging || !e.scroll_y()) return;
+    hover.Begin(havePosition ? physicalX : e.x(), havePosition ? physicalY : e.y(),
+                ea::play::Now());
+    if (ea::book::Scroll(ea::GameFrameCount(), e.scroll_y(), rex::ui::MouseEvent::kScrollPerDetent,
+                         e.x(), e.y(), window()->GetActualPhysicalWidth(),
+                         window()->GetActualPhysicalHeight())) {
+      ea::wheel = 0;
+      e.set_handled(true);
+      return;
+    }
+    auto page = ea::menuFocus.Owner(ea::GameFrameCount());
+    int steps = scroll.Steps(page, float(e.scroll_y()) / rex::ui::MouseEvent::kScrollPerDetent);
+    if (page != ea::wheelOwner.exchange(page) || ea::wheel.load() * e.scroll_y() < 0) ea::wheel = 0;
+    if (steps) ea::wheel = std::clamp(ea::wheel.load() + steps, -6, 6);
+    e.set_handled(true);
+  }
+
   void OnKeyDown(rex::ui::KeyEvent& event) override {
+    ea::prompts::Pc(ea::prompts::Keyboard);
+    if(ea::book::Key(ea::GameFrameCount(),int(event.virtual_key()))){
+      event.set_handled(true);return;
+    }
+    using Key = rex::ui::VirtualKey;
+    if (ea::play::sprintKey ? int(event.virtual_key()) == (ea::play::sprintKey==1 ? 86 : 67) :
+        (event.virtual_key()==Key::kShift || event.virtual_key()==Key::kLShift || event.virtual_key()==Key::kRShift))
+      ea::play::sprint = true;
+    ea::menuFocus.Cancel();
+    if (event.virtual_key()==Key::kF5 && ea::play::Now()<=ea::checkpoints::browserUntil){
+      if(!event.prev_state())ea::checkpoints::request=true;
+      event.set_handled(true);return;
+    }
     if (event.virtual_key() == rex::ui::VirtualKey::kF2 && !event.is_shift_pressed() &&
         !event.is_ctrl_pressed() && !event.is_alt_pressed()) {
-      if (!event.prev_state())
-        rex::input::mnk::SetMouseLookActive(!rex::input::mnk::IsMouseLookActive());
+      if (!event.prev_state()) {
+        EndOrbit();
+        ea::ReleasePointer();
+      }
       event.set_handled(true);
       return;
     }
-    if (ea::IsFrameCaptureKey(event)) {
+    if (ea::IsFrameCaptureKey(event) || ea::IsBurstKey(event)) {
       try {
         if (!event.prev_state() && runtime() && runtime()->graphics_system()) {
           auto* presenter = runtime()->graphics_system()->presenter();
           std::filesystem::path saved;
           std::string error;
+          auto capture = ea::IsBurstKey(event) ? ea::CaptureBurst : ea::CaptureFrame;
           if (presenter &&
-              ea::CaptureFrame(*presenter, cache_root().parent_path() / "captures", saved, error)) {
+              capture(*presenter, cache_root().parent_path() / "captures", saved, error)) {
             REXLOG_INFO("EA screenshot saved: {} (guest output before presenter scaling/overlays)",
                         saved.string());
           } else {
@@ -52,6 +276,17 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
         }
       } catch (const std::exception& error) {
         REXLOG_WARN("EA screenshot failed: {}", error.what());
+      }
+      event.set_handled(true);
+      return;
+    }
+    if (event.virtual_key() == rex::ui::VirtualKey::kF7 &&
+        !event.is_ctrl_pressed() && !event.is_shift_pressed() && !event.is_alt_pressed()) {
+      if (!event.prev_state()) {
+        ea::play::automatic = !ea::play::automatic.load();
+        if(!ea::play::Remember("auto-dialogue.txt",ea::play::automatic.load())) REXLOG_WARN("EA dialogue preference write failed");
+        ea::play::noticeUntil = ea::play::Now() + 2000;
+        REXLOG_INFO("EA auto dialogue: {}", ea::play::automatic.load());
       }
       event.set_handled(true);
       return;
@@ -81,11 +316,17 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
   }
 
   void OnKeyUp(rex::ui::KeyEvent& event) override {
+    using Key = rex::ui::VirtualKey;
+    if (ea::play::sprintKey ? int(event.virtual_key()) == (ea::play::sprintKey==1 ? 86 : 67) :
+        (event.virtual_key()==Key::kShift || event.virtual_key()==Key::kLShift || event.virtual_key()==Key::kRShift))
+      ea::play::sprint = false;
     if (event.virtual_key() == rex::ui::VirtualKey::kF2) {
       event.set_handled(true);
       return;
     }
-    if (IsTimingKey(event) || ea::IsFpsCounterKey(event) || ea::IsFrameCaptureKey(event)) {
+    if (event.virtual_key() == rex::ui::VirtualKey::kF7 ||
+        IsTimingKey(event) ||
+        ea::IsFpsCounterKey(event) || ea::IsFrameCaptureKey(event) || ea::IsBurstKey(event)) {
       event.set_handled(true);
       return;
     }
@@ -94,7 +335,13 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
     }
   }
 
+  void OnConfigureFonts(ImFontAtlas* atlas) override { ea::book::Configure(atlas); }
+
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
+    ea::ReleasePointer();
+    window()->SetCursorVisibility(rex::ui::Window::CursorVisibility::kHidden);
+    ea::book::SetDrawer(immediate_drawer());
+    pointer_ = std::make_unique<ea::PointerDialog>(drawer);
     if (REXCVAR_GET(ea_show_fps)) fps_counter_ = std::make_unique<ea::FpsCounterDialog>(drawer);
   }
 
@@ -105,9 +352,43 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
     if (rex::cvar::GetFlagSource("mnk_mode") == rex::cvar::Source::kDefault) {
       rex::cvar::SetFlagByName("mnk_mode", "true");
     }
+    ea::play::sprintKey=REXCVAR_GET(ea_sprint_key);
+    // The MNK driver matches modifiers exactly. Retain the original movement
+    // bindings and add their shifted counterparts for this session.
+    for (auto key : {"keybind_lstick_up", "keybind_lstick_down", "keybind_lstick_left",
+                     "keybind_lstick_right"}) {
+      auto original = rex::cvar::GetFlagByName(key);
+      auto expanded = original;
+      std::string_view remaining(original);
+      while (!remaining.empty()) {
+        auto comma = remaining.find(',');
+        auto token = remaining.substr(0, comma);
+        if (token.size() == 1 && token.find('+') == token.npos) {
+          auto shifted = "Shift+" + std::string(token);
+          if (original.find(shifted) == original.npos) expanded += "," + shifted;
+        }
+        if (comma == remaining.npos) break;
+        remaining.remove_prefix(comma + 1);
+      }
+      if (expanded != original) rex::cvar::SetFlagByName(key, expanded);
+    }
   }
-
   void OnPostSetup() override {
+#if defined(_WIN32)
+    // Batch short primary buffers until swap. Explicit readbacks and fences
+    // can still force submission. Preserve command-line overrides.
+    constexpr auto submit = "d3d12_submit_on_primary_buffer_end";
+    if (REXCVAR_GET(ea_fps_limit) == 60 &&
+        rex::cvar::GetFlagSource(submit) == rex::cvar::Source::kDefault)
+      rex::cvar::SetFlagByName(submit, "false");
+    REXLOG_INFO("EA graphics: submit on primary buffer end={}", rex::cvar::GetFlagByName(submit));
+#endif
+    ea::prompts::Configure([](std::string_view key){return rex::cvar::GetFlagByName(key);});
+    ea::checkpoints::folder = user_data_root() / "Checkpoints";
+    ea::checkpoints::expected = std::filesystem::is_regular_file(game_data_root() / "chr/c7200comp.bnd") ? 142 : 112;
+    ea::checkpoints::Init();
+    ea::play::RestoreOptions(cache_root().parent_path(),REXCVAR_GET(ea_auto_dialogue));
+    REXLOG_INFO("EA restored controls: speed={} auto={} sprint={}",ea::play::speed.load(),ea::play::automatic.load(),ea::play::sprintKey);
     if (auto* input = dynamic_cast<rex::input::InputSystem*>(runtime()->input_system()))
       ea::ConfigureInput(*input);
     // The plugin has now registered vsync. Its worker reads it on every tick.
@@ -178,6 +459,7 @@ class EnchantedarmsrecompApp : public rex::ReXApp {
     if (paths.game_data_root.empty()) {
       paths.game_data_root = game;
     }
+    ea::book::SetRoot(paths.game_data_root, project / ".local/golem-models-v2");
     if (rex::cvar::GetFlagByName("user_data_root").empty()) {
       // Direct developer launches can still find saves from older installations.
       // The launcher migrates those saves and supplies the selected folder explicitly.

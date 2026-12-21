@@ -19,4 +19,4 @@ def apply(source):
                     raise ValueError("Unsupported renderer source at " + change["path"])
                 contents = contents.replace(edit["before"], edit["after"], 1)
             if contents != original: path.write_text(contents, newline="\n")
-    print("Renderer texture-detail patches applied.", flush=True)
+    print("Renderer patches applied.", flush=True)

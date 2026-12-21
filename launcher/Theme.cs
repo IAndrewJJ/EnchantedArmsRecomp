@@ -9,12 +9,12 @@ namespace EnchantedArmsPC
 {
     static class Theme
     {
-        internal static readonly Color Background = Color.FromArgb(9, 18, 31);
-        internal static readonly Color Panel = Color.FromArgb(16, 31, 48);
+        internal static readonly Color Background = Color.FromArgb(7, 20, 30);
+        internal static readonly Color Panel = Color.FromArgb(15, 38, 48);
         internal static readonly Color Text = Color.FromArgb(231, 239, 240);
-        internal static readonly Color Muted = Color.FromArgb(139, 165, 181);
+        internal static readonly Color Muted = Color.FromArgb(168, 193, 200);
         internal static readonly Color Accent = Color.FromArgb(121, 220, 223);
-        internal static readonly Color Gold = Color.FromArgb(196, 174, 126);
+        internal static readonly Color Gold = Color.FromArgb(235, 196, 126);
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value,
                                                 int size);
@@ -140,13 +140,20 @@ namespace EnchantedArmsPC
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Theme.Background);
-            Color top = Primary    ? Color.FromArgb(53, 130, 144)
+            if (Parent is EtherBackdrop)
+            {
+                var state = g.Save();
+                g.TranslateTransform(-Left,-Top);
+                using (var bg = new PaintEventArgs(g, Bounds)) InvokePaintBackground(Parent,bg);
+                g.Restore(state);
+            }
+            else g.Clear(Theme.Background);
+            Color top = Primary    ? Color.FromArgb(31, 112, 120)
                         : Selected ? Color.FromArgb(27, 61, 77)
                                    : Theme.Panel;
-            Color bottom = Primary ? Color.FromArgb(23, 75, 98) : Color.FromArgb(12, 25, 41);
+            Color bottom = Primary ? Color.FromArgb(13, 59, 74) : Color.FromArgb(12, 25, 41);
             if (hover && Enabled)
-                top = Primary ? Color.FromArgb(70, 157, 166) : Color.FromArgb(32, 65, 82);
+                top = Primary ? Color.FromArgb(49, 146, 149) : Color.FromArgb(32, 65, 82);
             if (!Enabled)
             {
                 top = Color.FromArgb(23, 38, 49);
@@ -166,9 +173,24 @@ namespace EnchantedArmsPC
                     g.FillPath(fill, path);
                 using (var stroke =
                            new Pen(!Enabled                         ? Color.FromArgb(46, 65, 77)
-                                   : Primary || Selected || Focused ? Theme.Accent
+                                   : Primary || Selected ? Theme.Gold : Focused || hover ? Theme.Accent
                                                                     : Color.FromArgb(54, 83, 100),
                                    Focused ? 2 : 1)) g.DrawPath(stroke, path);
+            }
+            if (Primary && Enabled && Parent is EtherBackdrop)
+            {
+                using (var trim = new Pen(Color.FromArgb(105, Theme.Gold)))
+                using (var jewel = new SolidBrush(Theme.Gold))
+                {
+                    int mid = Height/2;
+                    foreach (int x in new[]{30, Width-30})
+                    {
+                        g.DrawLine(trim,x,10, x,mid-10);
+                        g.DrawLine(trim,x,mid+10,x,Height-10);
+                        g.FillPolygon(jewel, new[]{new Point(x,mid-7),new Point(x+4,mid),
+                            new Point(x,mid+7),new Point(x-4,mid)});
+                    }
+                }
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(10, 0, Width - 20, Height),
                                   Enabled ? Theme.Text : Theme.Muted,
@@ -226,7 +248,7 @@ namespace EnchantedArmsPC
         }
     }
 
-    // Original vector artwork: no game textures, logos or downloaded art.
+    // Cache the emblem and its engraved background at the current DPI.
     sealed class EtherBackdrop : Panel
     {
         Bitmap artwork;
@@ -260,104 +282,83 @@ namespace EnchantedArmsPC
         void DrawArtwork(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             var old = g.Save();
-            g.ScaleTransform(Width / 1000f, Height / 620f);
-            using (var bg = new LinearGradientBrush(
-                       new Rectangle(0, 0, 1000, 620), Color.FromArgb(7, 16, 29),
-                       Color.FromArgb(17, 43, 63), 24)) g.FillRectangle(bg, 0, 0, 1000, 620);
+            g.ScaleTransform(Width/1000f, Height/620f);
+            g.Clear(Theme.Background);
             using (var path = new GraphicsPath())
             {
-                path.AddEllipse(440, -50, 570, 640);
+                path.AddEllipse(180,-245,1100,1080);
                 using (var glow = new PathGradientBrush(path))
                 {
-                    glow.CenterColor = Color.FromArgb(58, 43, 140, 160);
-                    glow.SurroundColors = new[] { Color.FromArgb(0, 10, 30, 46) };
-                    g.FillPath(glow, path);
+                    glow.CenterColor = Color.FromArgb(19,102,111);
+                    glow.SurroundColors = new[]{Theme.Background};
+                    g.FillPath(glow,path);
                 }
             }
-            using (var grid = new Pen(Color.FromArgb(13, 130, 204, 216))) for (int i = -620;
-                                                                               i < 1400; i += 44)
-                g.DrawLine(grid, i, 620, i + 620, 0);
-            g.TranslateTransform(752, 293);
-            using (var ink = new Pen(Color.FromArgb(45, 142, 218, 219), 1))
+            using (var grid = new Pen(Color.FromArgb(16,Theme.Accent)))
+            for(int x=0;x<16;x++)
+            for(int y=-1;y<15;y++){
+                float a=420+x*45, b=y*52+(x%2)*26;
+                g.DrawLines(grid,new[]{new PointF(a-15,b-26),new PointF(a+15,b-26),
+                    new PointF(a+30,b),new PointF(a+15,b+26)});
+            }
+            var ring = g.Save();
+            g.TranslateTransform(733,297);
+            using (var line = new Pen(Color.FromArgb(88,Theme.Accent)))
+            using (var bronze = new Pen(Color.FromArgb(158,Theme.Gold)))
+            using (var gem = new SolidBrush(Theme.Gold))
             {
-                foreach (int r in new[] { 133, 151, 184, 212, 225 })
-                    g.DrawEllipse(ink, -r, -r, r * 2, r * 2);
-                for (int i = 0; i < 96; i++)
-                {
-                    double a = i * Math.PI / 48;
-                    float r = i % 8 == 0 ? 199 : 207;
-                    g.DrawLine(ink, (float)Math.Cos(a) * r, (float)Math.Sin(a) * r,
-                               (float)Math.Cos(a) * 218, (float)Math.Sin(a) * 218);
+                foreach(int r in new[]{198,207,229,235,253,286,323})
+                    g.DrawEllipse(line,-r,-r,r*2,r*2);
+                for(int i=0;i<144;i++){
+                    g.DrawLine(i%6==0?bronze:line,0,209,0,i%6==0?225:215);
+                    if(i%18==0){
+                        g.DrawArc(bronze,-235,-235,470,470,6,33);
+                        g.DrawPolygon(bronze,new[]{new Point(0,-251),new Point(9,-235),
+                            new Point(0,-219),new Point(-9,-235)});
+                        g.FillPolygon(gem,new[]{new Point(0,-242),new Point(4,-235),
+                            new Point(0,-228),new Point(-4,-235)});
+                    }
+                    g.RotateTransform(2.5f);
                 }
             }
-            using (var gold = new Pen(Color.FromArgb(128, 196, 174, 126), 2))
-            {
-                g.DrawArc(gold, -184, -184, 368, 368, 215, 85);
-                g.DrawArc(gold, -184, -184, 368, 368, 35, 40);
-            }
-            for (int i = 0; i < 8; i++)
-            {
-                var saved = g.Save();
-                g.RotateTransform(i * 45 + 22.5f);
-                using (var pen = new Pen(Color.FromArgb(75, Theme.Accent), 1))
-                    g.DrawPolygon(pen, new[] { new PointF(0, -166), new PointF(7, -153),
-                                               new PointF(0, -140), new PointF(-7, -153) });
-                g.Restore(saved);
-            }
-            PointF top = new PointF(0, -132), left = new PointF(-70, -9),
-                   right = new PointF(61, 12), bottom = new PointF(-6, 130),
-                   center = new PointF(-5, -7);
-            using (var facet = new LinearGradientBrush(new Rectangle(-80, -140, 160, 280),
-                                                       Color.FromArgb(160, 226, 233),
-                                                       Color.FromArgb(25, 80, 117), 18))
-                g.FillPolygon(facet, new[] { top, left, bottom, right });
-            using (var light = new SolidBrush(Color.FromArgb(192, 190, 241, 241)))
-                g.FillPolygon(light, new[] { top, left, center });
-            using (var dark = new SolidBrush(Color.FromArgb(170, 15, 61, 96)))
-                g.FillPolygon(dark, new[] { center, left, bottom });
-            using (var light = new SolidBrush(Color.FromArgb(90, 216, 255, 251)))
-                g.FillPolygon(light, new[] { center, right, bottom });
-            using (var edge = new Pen(Color.FromArgb(190, 186, 246, 243), 1))
-            {
-                g.DrawPolygon(edge, new[] { top, left, bottom, right });
-                g.DrawLine(edge, top, center);
-                g.DrawLine(edge, center, bottom);
-                g.DrawLine(edge, left, right);
-            }
-            g.ResetTransform();
-            g.ScaleTransform(Width / 1000f, Height / 620f);
-            using (var fade = new LinearGradientBrush(
-                       new Rectangle(0, 0, 1000, 620), Color.FromArgb(245, 8, 18, 31),
-                       Color.FromArgb(0, 8, 18, 31), 0f)) g.FillRectangle(fade, 0, 0, 1000, 620);
-            using (var rim = new Pen(Color.FromArgb(44, Theme.Gold)))
-            {
-                g.DrawLine(rim, 40, 32, 960, 32);
-                g.DrawLine(rim, 40, 570, 960, 570);
-            }
-            using (var silver = new LinearGradientBrush(new Rectangle(50, 100, 440, 190),
-                                                        Color.FromArgb(246, 245, 226),
-                                                        Color.FromArgb(133, 190, 206), 90))
-            {
-                using (var enchanted =
-                           new Font("Palatino Linotype", 34, FontStyle.Regular, GraphicsUnit.Pixel))
-                    Theme.Tracked(g, "ENCHANTED", enchanted, silver, 52, 113, 6);
-                using (var arms =
-                           new Font("Palatino Linotype", 98, FontStyle.Regular, GraphicsUnit.Pixel))
-                    Theme.Tracked(g, "ARMS", arms, silver, 47, 147, 12);
-            }
-            using (var gold = new SolidBrush(Theme.Gold)) using (
-                var edition = new Font("Segoe UI", 11, FontStyle.Regular, GraphicsUnit.Pixel))
-                Theme.Tracked(g, "P C   E D I T I O N", edition, gold, 58, 267, 2);
-            using (var dot = new SolidBrush(Color.FromArgb(114, Theme.Accent)))
-            {
-                var random = new Random(5553);
-                for (int i = 0; i < 35; i++)
-                {
-                    float x = random.Next(540, 960), y = random.Next(55, 545);
-                    g.FillEllipse(dot, x, y, i % 3 == 0 ? 2 : 1, i % 3 == 0 ? 2 : 1);
+            g.Restore(ring);
+            using (var fade = new LinearGradientBrush(new Rectangle(140,0,390,620),
+                       Theme.Background,Color.FromArgb(0,Theme.Background),0f))
+                g.FillRectangle(fade,141,0,388,620);
+            using(var stream=typeof(EtherBackdrop).Assembly.GetManifestResourceStream("Emblem.png"))
+            if(stream!=null)
+            using(var image=Image.FromStream(stream))
+                g.DrawImage(image,531,95,404,404);
+            using(var stars=new SolidBrush(Color.FromArgb(180,Theme.Accent))){
+                var random=new Random(5553);
+                for(int j=0;j<85;j++){
+                    int x=random.Next(465,990),y=random.Next(42,551);
+                    if((x-733)*(x-733)+(y-297)*(y-297)<40000)continue;
+                    int w=j%5==0?2:1;
+                    g.FillEllipse(stars,x,y,w,w);
                 }
+            }
+            using(var line=new Pen(Color.FromArgb(110,Theme.Gold)))
+            using(var gold=new SolidBrush(Theme.Gold)){
+                g.DrawLine(line,52,34,948,34);
+                g.DrawLine(line,52,568,948,568);
+                foreach(int x in new[]{52,948}) foreach(int y in new[]{34,568})
+                    g.FillPolygon(gold,new[]{new Point(x-5,y),new Point(x,y-4),
+                        new Point(x+5,y),new Point(x,y+4)});
+                g.DrawLine(line,64,266,167,266);
+                g.DrawLine(line,353,266,458,266);
+                using (var edition=new Font("Segoe UI Semibold",13,FontStyle.Regular,GraphicsUnit.Pixel))
+                    Theme.Tracked(g,"PC EDITION",edition,gold,199,257,6);
+            }
+            using(var silver=new LinearGradientBrush(new Rectangle(50,80,440,177),
+                       Color.FromArgb(255,251,226),Color.FromArgb(142,214,222),90f))
+            using(var title=new Font("Palatino Linotype",45,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var arms=new Font("Palatino Linotype",112,FontStyle.Regular,GraphicsUnit.Pixel)){
+                Theme.Tracked(g,"ENCHANTED",title,silver,68,82,10);
+                Theme.Tracked(g,"ARMS",arms,silver,66,122,19);
             }
             g.Restore(old);
         }

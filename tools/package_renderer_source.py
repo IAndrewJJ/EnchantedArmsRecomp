@@ -28,7 +28,7 @@ def main():
     provenance = {"sdk_commit": COMMIT, "submodules": {}, "archive_adjustments": [
         "Materialized libmspack symlinks for Windows.",
         "Replaced the Git-metadata submodule check with a directory check; source archive contains no .git metadata.",
-        "Applied renderer/patches/texture-detail.json: optional mipmapped-surface detail bias."]}
+        *["Applied renderer/patches/" + p.name for p in sorted((PROJECT / "renderer/patches").glob("*.json"))]]}
     selected = set()
     for root in [source] + [source / "thirdparty" / name for name in SUBMODULES]:
         if root != source:
@@ -68,7 +68,8 @@ def main():
         add("SOURCE_PROVENANCE.json", (json.dumps(provenance, indent=2) + "\n").encode())
         add("build_spatial_renderer.py", (PROJECT / "tools/build_spatial_renderer.py").read_bytes())
         add("apply_renderer_patches.py", (PROJECT / "tools/apply_renderer_patches.py").read_bytes())
-        add("texture-detail.json", (PROJECT / "renderer/patches/texture-detail.json").read_bytes())
+        for recipe in sorted((PROJECT / "renderer/patches").glob("*.json")):
+            add(recipe.name, recipe.read_bytes())
         add("BUILDING-SPATIAL.md", b"""# Spatial renderer corresponding source
 
 This archive contains the ReXGlue SDK and the exact Windows submodule revisions used

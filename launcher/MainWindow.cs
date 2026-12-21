@@ -17,6 +17,7 @@ namespace EnchantedArmsPC
         readonly Label summary = Theme.Label("", 435);
         readonly ProgressBar progress = new ProgressBar { Height = 3, Visible = false };
         EventHandler gameExitHandler;
+        string sessionLog;
         readonly Timer stateTimer = new Timer { Interval = 2000 };
         System.Threading.RegisteredWaitHandle playWait, activateWait;
         Preferences preferences;
@@ -30,7 +31,7 @@ namespace EnchantedArmsPC
         {
             this.preview = preview;
             Theme.Window(this);
-            Text = "EnchantedArmsPC";
+            Text = Program.BattleTrials ? System.IO.Path.GetFileNameWithoutExtension(Program.ShortcutName(Program.Root)) : Program.GolemCampaign ? "EnchantedArmsPC - Golem Campaign" : Program.GolemReload ? "EnchantedArmsPC - 30 Golems" : Program.GolemTest ? "EnchantedArmsPC - Golem Test" : "EnchantedArmsPC";
             ClientSize = new Size(1000, 620);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -77,7 +78,8 @@ namespace EnchantedArmsPC
                 }
             }
             status.ForeColor = Theme.Accent;
-            status.Font = new Font("Segoe UI", 11);
+            status.Font = new Font("Segoe UI Semibold", 11);
+            status.TextAlign = summary.TextAlign = ContentAlignment.MiddleCenter;
             status.AutoSize = false;
             summary.Font = new Font("Segoe UI", 9);
             summary.AutoSize = false;
@@ -89,27 +91,30 @@ namespace EnchantedArmsPC
             backdrop.Controls.Add(cancel);
             backdrop.Controls.Add(summary);
             backdrop.Controls.Add(progress);
-            var keys = Theme.Label("F6  FPS counter     ·     F8  Screenshot", 450);
+            var keys = Theme.Label("F6  FPS    ·    F7  Auto dialogue    ·    F8  Screenshot    ·    Y  Combat speed", 450);
             keys.Font = new Font("Segoe UI", 9);
             keys.AutoSize = false;
+            keys.MaximumSize = Size.Empty;
             backdrop.Controls.Add(keys);
             var version = Theme.Label("v" + ReleaseInfo.Version, 120);
             version.TextAlign = ContentAlignment.MiddleRight;
             version.AutoSize = false;
+            version.MaximumSize = status.MaximumSize = summary.MaximumSize = Size.Empty;
             version.Font = new Font("Segoe UI", 9);
             backdrop.Controls.Add(version);
             Action layout = () =>
             {
                 float x = backdrop.Width / 1000f, y = backdrop.Height / 620f;
-                status.SetBounds((int)(56 * x), (int)(340 * y), (int)(430 * x), (int)(28 * y));
-                play.SetBounds((int)(52 * x), (int)(382 * y), (int)(420 * x), (int)(66 * y));
-                settings.SetBounds((int)(52 * x), (int)(466 * y), (int)(170 * x), (int)(42 * y));
-                cancel.SetBounds((int)(238 * x), (int)(466 * y), (int)(170 * x), (int)(42 * y));
-                summary.SetBounds((int)(56 * x), (int)(522 * y), (int)(435 * x), (int)(28 * y));
-                progress.SetBounds((int)(54 * x), (int)(452 * y), (int)(416 * x), 3);
-                keys.SetBounds((int)(52 * x), (int)(582 * y), (int)(450 * x), (int)(24 * y));
-                version.SetBounds((int)(835 * x), (int)(582 * y), (int)(120 * x), (int)(24 * y));
+                status.SetBounds((int)(52 * x), (int)(300 * y), (int)(420 * x), (int)(44 * y));
+                play.SetBounds((int)(52 * x), (int)(358 * y), (int)(420 * x), (int)(66 * y));
+                settings.SetBounds((int)(52 * x), (int)(440 * y), (int)((cancel.Visible ? 196 : 420) * x), (int)(42 * y));
+                cancel.SetBounds((int)(274 * x), (int)(440 * y), (int)(198 * x), (int)(42 * y));
+                summary.SetBounds((int)(52 * x), (int)(497 * y), (int)(420 * x), (int)(28 * y));
+                progress.SetBounds((int)(54 * x), (int)(429 * y), (int)(416 * x), 3);
+                keys.SetBounds((int)(52 * x), (int)(582 * y), (int)(745 * x), (int)(24 * y));
+                version.SetBounds((int)(790 * x), (int)(582 * y), (int)(160 * x), (int)(24 * y));
             };
+            cancel.VisibleChanged += (s, e) => layout();
             backdrop.Resize += (s, e) => layout();
             layout();
             play.Click += async (s, e) =>
@@ -240,6 +245,14 @@ namespace EnchantedArmsPC
         {
             if (busy)
                 return;
+            string autoPath = Path.Combine(Program.Local,"runtime","auto-dialogue.txt");
+            try {
+                if(File.Exists(autoPath)){
+                    string value=File.ReadAllText(autoPath).Trim();
+                    if(value=="0" || value=="1") preferences.AutoDialogue=value=="1";
+                }
+            } catch(IOException error){ Program.Diagnostic(error.Message); }
+            bool previousAuto=preferences.AutoDialogue;
             using (var dialog = new SettingsWindow(preferences, Ready(), GameRunning(), tab))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -274,6 +287,13 @@ namespace EnchantedArmsPC
                     MessageBox.Show(this, error.Message, "Save location could not change",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
+                }
+                if(previousAuto!=dialog.Settings.AutoDialogue){
+                    try{
+                        Directory.CreateDirectory(Path.GetDirectoryName(autoPath));
+                        InstallLocation.RegularPath(autoPath);
+                        File.WriteAllText(autoPath, dialog.Settings.AutoDialogue ? "1" : "0");
+                    }catch(Exception error){ MessageBox.Show(this,error.Message); return; }
                 }
                 preferences = dialog.Settings;
                 failed = false;
@@ -362,7 +382,19 @@ namespace EnchantedArmsPC
                 failed = exit != 0;
                 Program.Diagnostic("Game exited: 0x" + exit.ToString("X8"));
                 if (failed)
+                {
                     lastFailure = "Game closed (0x" + exit.ToString("X8") + "). See .local/runtime.";
+                    if (sessionLog != null)
+                    {
+                        try
+                        {
+                            SessionMonitor.Report(sessionLog, exit, 0);
+                            lastFailure = "Game closed (0x" + exit.ToString("X8") + "). See .local/runtime/crashes.";
+                        }
+                        catch (Exception e) { Program.Diagnostic("Crash summary: " + e.Message); }
+                    }
+                }
+                sessionLog = null;
             }
             catch (InvalidOperationException)
             {
@@ -412,6 +444,12 @@ namespace EnchantedArmsPC
                           : failed ? (lastFailure ?? "Unable to start. Open Settings to try again.")
                           : Ready() ? (Program.NativeUpdateRequired(Program.NativeDirectory)
                                            ? "Rebuild your game to apply the latest fixes"
+                                           : Program.BattleTrials ? "Battle trials - Load Data 2 through 11"
+                                           : Program.GolemCampaign ? "Golem campaign - Earn cores as you play"
+                                           : Program.GolemReload ? "30 golems - Load Data 1"
+                                           : Program.GolemTest ? "Golem test - Start a new game"
+                                           : preferences.DualCampaign ? "Dual Disc · 30 extra golems"
+                                           : preferences.ExtraScenes ? "Ready to play · PS3 scenes on"
                                            : "Ready to play")
                                     : "Choose your game disc to begin";
             summary.Text = busy ? "First setup may take a while."
@@ -608,7 +646,19 @@ namespace EnchantedArmsPC
                         "This installation needs an update. Open " +
                         "Settings → Game and rebuild from your ISO.");
                 string gameRoot = null;
-                if (!String.IsNullOrEmpty(preferences.TexturePack))
+                if (preferences.DualCampaign || preferences.ExtraScenes)
+                {
+                    busy = true;
+                    setupStage = preferences.DualCampaign ? "Checking Dual Disc campaign…" : "Checking additional story scenes…";
+                    RefreshState();
+                    var args = new System.Collections.Generic.List<string> { "prepare",
+                        "--root", Program.Root, "--token", preferences.ScenePack ?? "",
+                        "--texture", preferences.TexturePack ?? "" };
+                    if (preferences.DualCampaign) args.Add("--campaign");
+                    var prepared = await LocalTools.Run("ps3_content.py", args.ToArray());
+                    gameRoot = Convert.ToString(prepared["game_root"]);
+                }
+                else if (!String.IsNullOrEmpty(preferences.TexturePack))
                 {
                     busy = true;
                     setupStage = "Preparing your textures…";
@@ -620,7 +670,28 @@ namespace EnchantedArmsPC
                 }
                 if (closeWhenStopped)
                     return;
-                SaveStorage.Prepare(Program.Root, preferences);
+                string saves = SaveStorage.PrepareSession(Program.Root, preferences);
+                busy = true;
+                setupStage = "Backing up saves...";
+                RefreshState();
+                try
+                {
+                    string backups = SessionMonitor.Backups(preferences.DualCampaign);
+                    await Task.Run(() => {
+                        SaveSnapshots.RecoverHeaders(saves, backups);
+                        SaveSnapshots.Take(saves, backups);
+                    });
+                }
+                catch (Exception error)
+                {
+                    Program.Diagnostic("Pre-launch backup: " + error.Message);
+                    if (closeWhenStopped || MessageBox.Show(this,
+                        "Could not back up your saves. " + error.Message +
+                        "\r\nPlay without this backup?", "Backup unavailable",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+                        != DialogResult.Yes) return;
+                }
+                if (closeWhenStopped) return;
                 string runtime = Path.Combine(Program.Local, "runtime");
                 Directory.CreateDirectory(runtime);
                 string logPath = Path.Combine(
@@ -632,6 +703,8 @@ namespace EnchantedArmsPC
                     CreateNoWindow = true
                 };
                 Process launched = Process.Start(start);
+                sessionLog = logPath;
+                SessionMonitor.Start(launched, logPath, preferences.DualCampaign);
                 TrackGame(launched);
                 failed = false;
                 lastFailure = null;

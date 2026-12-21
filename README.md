@@ -4,7 +4,7 @@ Revisit Enchanted Arms on Windows with smoother battles, mouse controls and an o
 
 **[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.0/EnchantedArmsPC-0.9.0-windows-x64.zip)** · [Release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.9.0)
 
-![London City](docs/images/london-city.png)
+[![Enchanted Arms PC 0.9 highlights — 32 seconds, MP4](docs/images/highlights-09.jpg)](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.0/EnchantedArmsPC-0.9-Highlights.mp4)
 
 ## Windows 0.9 preview
 
@@ -14,6 +14,8 @@ Revisit Enchanted Arms on Windows with smoother battles, mouse controls and an o
 - **Faster battles** — Cycle through 1×, 2× and 4× action playback with Y. Press F7 for automatic dialogue with longer pauses on longer lines.
 - **Save protection** — Continue from a rolling post-battle checkpoint. The launcher backs up manual saves and can repair a blank slot header when a backup matches your progress.
 - **Graphics** — Choose 30 or 60 FPS, higher resolutions, FSR upscaling, sharpening and texture filtering. This preview also improves lighting and frame pacing.
+
+![London City](docs/images/london-city.png)
 
 ## Getting started
 

@@ -4,7 +4,7 @@ Revisit Enchanted Arms on Windows with smoother battles, mouse controls and an o
 
 **[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.0/EnchantedArmsPC-0.9.0-windows-x64.zip)** · [Release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.9.0)
 
-[![Enchanted Arms PC 0.9 highlights — 32 seconds, MP4](docs/images/highlights-09.jpg)](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.0/EnchantedArmsPC-0.9-Highlights.mp4)
+https://github.com/user-attachments/assets/49bbd493-9475-4205-a448-fedc55e6a356
 
 ## Windows 0.9 preview
 

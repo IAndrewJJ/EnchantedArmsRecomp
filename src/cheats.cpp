@@ -1,4 +1,5 @@
 // Windows-only, revision-specific gameplay options. All defaults preserve the game.
+#include "battle_rewards.h"
 #include "checkpoints.h"
 #include "cheats.h"
 
@@ -102,6 +103,19 @@ void FinishCheatAttack(const cheats::Attack& attack) {
   }
 }
 }  // namespace ea
+
+// Repair once at the results boundary, before the game builds the reward list.
+REX_HOOK_RAW(sub_82174CE8) {
+  auto memory = Memory();
+  const auto totals = ctx.r4.u32;
+  const unsigned repaired = ea::rewards::Repair(memory, ctx.r3.u32);
+  __imp__sub_82174CE8(ctx, base);
+  uint32_t exp, tb, sp;
+  if (ea::opening_battle::Field(memory, totals, 0, exp) &&
+      ea::opening_battle::Field(memory, totals, 4, tb) &&
+      ea::opening_battle::Field(memory, totals, 8, sp))
+    REXLOG_INFO("EA battle rewards: restored={}, EXP={}, TB={}, SP={}", repaired, exp, tb, sp);
+}
 
 // EM_Event_AddTablet and shops call the same party-wallet increment/setter.
 REX_HOOK_RAW(sub_822471C8) {

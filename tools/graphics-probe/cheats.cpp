@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "../../src/battle_rewards.h"
 #include "../../src/cheat_rules.h"
 namespace {
 using namespace ea::cheats;
@@ -80,10 +81,65 @@ struct Fixture {
     }
   }
 };
+void CheckRewards(uint32_t side) {
+  Fixture f(side);
+  auto& m = f.memory;
+  const uint32_t scene = f.result, other = side ^ 1, first = f.enemy_unit;
+  m.Write32(scene, 0x8208A1E0);
+  m.Write32(scene + 28, f.battle + 4);
+  m.Write32(scene + 48, side);
+  m.Write32(scene + 80, side);
+  m.Write32(scene + 84, other);
+  m.Write32(f.config + 168, 0xFFFFFFFFu);
+  m.Write32(f.config + 212, other);
+  m.Write32(f.config + 256, 1);
+  m.Write32(f.enemy + 328, 4);
+  for (unsigned i = 0; i < 4; ++i) {
+    auto u = first + i * 0x20000;
+    m.Allocate(u, 0x4000);
+    m.Write32(f.list + 4 + i * 4, u);
+    m.Write32(u + 15820, other);
+    m.Write32(u + 15828, 1);
+    m.Write32(u + 372, 100);
+    m.Write32(u + 312, 100);
+    m.Write32(u + 316, 100);
+    m.Write32(u + 492, i < 2 ? 60 : 54);
+    m.Write32(u + 496, i < 2 ? 34 : 29);
+  }
+  auto blocked = [&](uint32_t address, uint32_t value) {
+    auto old = m.Get(address);
+    m.Write32(address, value);
+    auto before = m.words;
+    Require(!ea::rewards::Repair(m, scene) && before == m.words, "Unsafe reward repair");
+    m.Write32(address, old);
+  };
+  blocked(scene + 48, other);
+  for (auto reason : {1u, 2u, 3u}) blocked(scene + 52, reason);
+  blocked(f.config + 168, 101);
+  blocked(f.config + 256, 0);
+  blocked(f.enemy + 328, 41);
+  blocked(f.list + 16, first);
+  blocked(first + 0x60000 + 368, 1);
+  blocked(first + 0x60000 + 15828, 0);
+  blocked(first + 15820, side);
+  m.denied = first + 0x60000 + 300;
+  Require(!ea::rewards::Repair(m, scene) && !m.Get(first + 300), "Partial write");
+  m.denied = 0;
+  for (auto grade : {0u, 1u, 2u, 3u}) {
+    for (unsigned i = 0; i < 4; ++i) m.Write32(first + i * 0x20000 + 300, i ? 0 : grade);
+    auto expected = m.words;
+    for (unsigned i = 0; i < 4; ++i)
+      expected[first + i * 0x20000 + 300] = i || !grade ? 1 : grade;
+    Require(ea::rewards::Repair(m, scene) == (grade ? 3 : 4) && m.words == expected,
+            "Missing or overwritten defeat credit");
+    Require(!ea::rewards::Repair(m, scene) && m.words == expected, "Double credit");
+  }
+}
 }  // namespace
 int main() {
   try {
     for (uint32_t side : {0u, 1u}) {
+      CheckRewards(side);
       Fixture f(side);
       auto before = f.memory.words;
       Refresh(f.memory, {});

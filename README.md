@@ -1,12 +1,12 @@
-# EnchantedArmsPC 0.9
+# EnchantedArmsPC 0.9.1
 
 Revisit Enchanted Arms on Windows with smoother battles, mouse controls and an optional campaign that brings PS3 content to the Xbox 360 adventure.
 
-**[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.0/EnchantedArmsPC-0.9.0-windows-x64.zip)** · [Release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.9.0)
+**[Download for Windows](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/download/v0.9.1/EnchantedArmsPC-0.9.1-windows-x64.zip)** · [Release notes](https://github.com/IAndrewJJ/EnchantedArmsRecomp/releases/tag/v0.9.1)
 
 https://github.com/user-attachments/assets/49bbd493-9475-4205-a448-fedc55e6a356
 
-## Windows 0.9 preview
+## Windows 0.9.1 preview
 
 - **Dual Disc campaign** — Recruit 30 extra golems through battles, shops, chests and story rewards. Watch two additional scenes, or add just the scenes to your original campaign.
 - **Golem encyclopedia** — Discover entries as you play. Check stats and skills, rotate models and zoom in for a closer look.
@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/49bbd493-9475-4205-a448-fedc55e6a356
 
 You need Windows 10 or 11 x64, a supported USA or Europe Xbox 360 ISO, internet for setup and around 20 GB free beyond the ISO. Game files are not included.
 
-1. Extract **EnchantedArmsPC-0.9.0-windows-x64.zip** into its own folder and open **EnchantedArmsLauncher.exe**.
+1. Extract **EnchantedArmsPC-0.9.1-windows-x64.zip** into its own folder and open **EnchantedArmsLauncher.exe**.
 2. Choose your Xbox 360 ISO and build folder, then click **Build game**.
 3. Choose your settings and click **Play Enchanted Arms**.
 

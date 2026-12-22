@@ -1,5 +1,11 @@
 # Changelog
 
+## Windows 0.9.1 preview
+
+Fixes a bug where some random battle victories gave zero or partial EXP, TB and SP. Defeated enemies missing credit now count toward the normal battle rewards. Existing bonuses are preserved.
+
+**Updating from 0.9.0** — Back up your saves, update the launcher and rebuild the game from your Xbox 360 ISO to apply the fix. The fix applies to future battles. It does not change existing saves or recover earlier rewards.
+
 ## Windows 0.9 preview
 
 - **Dual Disc campaign** — Recruit 30 extra golems through battles, shops, chests and story rewards. Watch two additional scenes, or add just the scenes to your original campaign.
